@@ -1,0 +1,1190 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101215" />
+    <meta
+      name="description"
+      content="Klipin adalah studio untuk mengubah video panjang menjadi potongan pendek: framing, subtitle, motion, dan ekspor dalam satu ruang kerja."
+    />
+    <title>Klipin — Studio klip</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <svg
+      class="svg-sprite"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <symbol id="i-studio" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <path d="m10 8 6 4-6 4z" />
+        </symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24">
+          <path
+            d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+          />
+        </symbol>
+        <symbol id="i-book" viewBox="0 0 24 24">
+          <path
+            d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1m0-14c3-2 6-2 9-1v14c-3-1-6-1-9 1z"
+          />
+        </symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24">
+          <path d="M12 5v14M5 12h14" />
+        </symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24">
+          <path
+            d="M12 16V3m-5 5 5-5 5 5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"
+          />
+        </symbol>
+        <symbol id="i-play" viewBox="0 0 24 24">
+          <path d="m8 5 11 7-11 7z" />
+        </symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24">
+          <path d="M8 5v14M16 5v14" />
+        </symbol>
+        <symbol id="i-cut" viewBox="0 0 24 24">
+          <circle cx="6" cy="6" r="3" />
+          <circle cx="6" cy="18" r="3" />
+          <path d="m8 8 12 12M8 16 20 4" />
+        </symbol>
+        <symbol id="i-caption" viewBox="0 0 24 24">
+          <rect x="2" y="5" width="20" height="14" rx="3" />
+          <path d="M10 9H7v6h3m9-6h-3v6h3" />
+        </symbol>
+        <symbol id="i-move" viewBox="0 0 24 24">
+          <path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5" />
+          <rect x="8" y="6" width="8" height="12" rx="2" />
+        </symbol>
+        <symbol id="i-sound" viewBox="0 0 24 24">
+          <path
+            d="m11 4-5 4H3v8h3l5 4zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"
+          />
+        </symbol>
+        <symbol id="i-motion" viewBox="0 0 24 24">
+          <rect x="8" y="4" width="13" height="16" rx="3" />
+          <path d="M4 8h1M2 12h3m-1 4h1m7-8h5m-5 4h5m-5 4h3" />
+        </symbol>
+        <symbol id="i-save" viewBox="0 0 24 24">
+          <path
+            d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z"
+          />
+          <path d="M7 3v6h10V3M7 21v-8h10v8" />
+        </symbol>
+        <symbol id="i-download" viewBox="0 0 24 24">
+          <path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" />
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24">
+          <path d="m5 12 4 4L19 6" />
+        </symbol>
+        <symbol id="i-close" viewBox="0 0 24 24">
+          <path d="m6 6 12 12M18 6 6 18" />
+        </symbol>
+        <symbol id="i-info" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v6m0-10v.2" />
+        </symbol>
+        <symbol id="i-search" viewBox="0 0 24 24">
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="m16 16 5 5" />
+        </symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24">
+          <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <aside class="sidebar" aria-label="Navigasi utama">
+      <a class="brand" href="#studio" aria-label="Klipin Studio"
+        ><span class="brand-mark"
+          ><svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M8 6v20M24 6 13 16l11 10" /></svg></span
+        ><span>klipin<span class="brand-dot">.</span></span></a
+      >
+      <span class="nav-caption">RUANG KREATIF</span>
+      <nav>
+        <button type="button" class="nav-item active" id="navStudio">
+          <svg><use href="#i-studio" /></svg><span>Studio</span
+          ><span class="nav-active-mark"></span>
+        </button>
+        <button type="button" class="nav-item" id="navProjects">
+          <svg><use href="#i-folder" /></svg><span>Proyek</span
+          ><span id="projectCount" class="nav-count">0</span>
+        </button>
+        <button type="button" class="nav-item" id="navJobs" title="Antrean pekerjaan">
+          <svg><use href="#i-motion" /></svg><span>Antrean</span><span id="jobCount" class="nav-count" hidden>0</span>
+        </button>
+        <button type="button" class="nav-item" id="navLibrary" title="Pustaka lokal">
+          <svg><use href="#i-folder" /></svg><span>Pustaka</span>
+        </button>
+        <button type="button" class="nav-item" id="navGuide">
+          <svg><use href="#i-book" /></svg><span>Panduan</span>
+        </button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-icon">
+          <svg><use href="#i-check" /></svg>
+        </div>
+        <p>Videomu tetap milikmu.</p>
+        <span>Pengeditan browser dilakukan di perangkat ini.</span>
+        <div class="version-label">KLIPIN STUDIO <span>v0.7</span></div>
+      </div>
+    </aside>
+
+    <div class="app-shell" id="studio">
+      <header class="topbar">
+        <div class="breadcrumbs">
+          <span>Workspace</span><span class="slash">/</span
+          ><strong>Studio klip</strong>
+        </div>
+        <div class="top-actions">
+          <span class="mode-pill" id="modeLabel"
+            ><span class="status-light"></span>Mode browser</span
+          ><button type="button" class="button ghost compact" id="saveProject">
+            <svg><use href="#i-save" /></svg><span>Simpan proyek</span>
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">STUDIO EDITING</div>
+            <h1>Studio <span>klip video.</span></h1>
+            <p>Ubah video panjang menjadi beberapa short.</p>
+          </div>
+          <button type="button" class="button primary" id="openExport" disabled>
+            <svg><use href="#i-download" /></svg>Ekspor klip
+          </button>
+        </div>
+
+        <div class="workspace-grid">
+          <section class="source-column" aria-label="Video sumber dan potongan">
+            <div class="panel source-panel">
+              <div class="panel-heading">
+                <h2>
+                  <span class="heading-icon"
+                    ><svg><use href="#i-studio" /></svg></span
+                  >Video sumber
+                </h2>
+                <button type="button" class="text-button" id="changeVideo">
+                  <svg><use href="#i-plus" /></svg><span>Impor video</span>
+                </button>
+              </div>
+              <div
+                id="dropZone"
+                class="source-stage"
+                tabindex="0"
+                role="button"
+                aria-label="Pilih atau letakkan file video"
+              >
+                <div id="uploadEmpty" class="upload-empty">
+                  <div class="upload-symbol">
+                    <svg><use href="#i-upload" /></svg>
+                  </div>
+                  <h3>Impor video panjang</h3>
+                  <p>Tarik & letakkan file video atau pilih dari perangkat.</p>
+                  <div class="upload-actions">
+                    <button type="button" class="button light" id="chooseVideo">
+                      <svg><use href="#i-plus" /></svg>Pilih video</button
+                    ><button type="button" class="button ghost" id="loadDemo">
+                      <svg><use href="#i-play" /></svg>Coba demo
+                    </button>
+                  </div>
+                  <span class="file-support"
+                    >MP4 · WebM · MOV yang didukung browser</span
+                  >
+                </div>
+                <video
+                  id="sourceVideo"
+                  playsinline
+                  preload="auto"
+                  controls
+                  hidden
+                ></video>
+                <div id="demoFlag" class="demo-flag" hidden>
+                  DEMO TANPA SUARA
+                </div>
+              </div>
+              <div class="source-meta">
+                <div class="source-file">
+                  <span class="mini-dot"></span
+                  ><span id="fileName">Belum ada video</span>
+                </div>
+                <span id="sourceMeta">Siap untuk cerita pertamamu</span>
+              </div>
+              <div class="trim-controls">
+                <div class="trim-label">
+                  <svg><use href="#i-cut" /></svg><span>Rentang klip</span>
+                </div>
+                <label class="time-field"
+                  ><span>Mulai (detik)</span
+                  ><input
+                    id="startTime"
+                    type="number"
+                    value="0"
+                    min="0"
+                    step="0.1"
+                    disabled /></label
+                ><span class="time-separator">—</span
+                ><label class="time-field"
+                  ><span>Selesai (detik)</span
+                  ><input
+                    id="endTime"
+                    type="number"
+                    value="0"
+                    min="0"
+                    step="0.1"
+                    disabled /></label
+                ><span class="duration-chip" id="clipDuration">0 dtk</span>
+              </div>
+              <div class="duration-options">
+                <span>Durasi cepat</span>
+                <div role="group" aria-label="Pilih durasi klip">
+                  <button type="button" class="preset" data-duration="15">
+                    15 dtk</button
+                  ><button
+                    type="button"
+                    class="preset active"
+                    data-duration="30"
+                  >
+                    30 dtk</button
+                  ><button type="button" class="preset" data-duration="60">
+                    60 dtk
+                  </button>
+                </div>
+                <span class="shortcut-hint"
+                  ><kbd>I</kbd> mulai <kbd>O</kbd> selesai</span
+                >
+              </div>
+            </div>
+
+            <div class="panel moments-panel">
+              <div class="panel-heading">
+                <h2>
+                  <span class="heading-icon"
+                    ><svg><use href="#i-cut" /></svg></span
+                  >Pilihan momen
+                </h2>
+                <button
+                  type="button"
+                  class="text-button"
+                  id="findMoments" title="Saran cepat berbasis aturan transkrip; gunakan Auto clipping untuk Smart AI"
+                  disabled
+                >
+                  <svg><use href="#i-search" /></svg>Cari momen
+                </button>
+              </div>
+              <div id="momentList" class="moment-list">
+                <div class="moments-empty">
+                  <span class="empty-line-icon"
+                    ><svg><use href="#i-caption" /></svg
+                  ></span>
+                  <div>
+                    <strong>Temukan momen dari transkrip.</strong>
+                    <p>
+                      Impor subtitle untuk mendapat usulan potongan berdasarkan
+                      transkrip.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="moment-tools">
+                <button
+                  type="button"
+                  class="button primary"
+                  id="autoAnalyze"
+                  disabled
+                >
+                  <svg><use href="#i-motion" /></svg> Auto clipping</button
+                ><button
+                  type="button"
+                  class="button secondary"
+                  id="batchExport"
+                  disabled
+                >
+                  Ekspor batch
+                </button>
+              </div>
+              <div id="autoStatus" class="auto-status" role="status" hidden>
+                <div class="auto-status-title">
+                  <span class="auto-status-dot"></span
+                  ><strong id="autoStatusTitle">Hasil otomatis</strong>
+                </div>
+                <p id="autoStatusDetail"></p>
+                <p id="autoWarnings" class="auto-warnings" hidden></p>
+                <button
+                  type="button"
+                  id="downloadAuto"
+                  class="button secondary"
+                  hidden
+                >
+                  <svg><use href="#i-download" /></svg> Unduh ZIP hasil awal
+                </button>
+              </div>
+              <div class="transcript-bar">
+                <div>
+                  <svg><use href="#i-caption" /></svg
+                  ><span id="transcriptStatus">Belum ada transkrip</span>
+                </div>
+                <button type="button" id="openTranscript" class="text-button">
+                  Impor / edit subtitle
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section
+            class="panel preview-panel"
+            aria-label="Pratinjau hasil klip"
+          >
+            <div class="panel-heading">
+              <h2>Hasil klip</h2>
+              <span class="small-chip" id="aspectLabel">9:16</span>
+            </div>
+            <div class="preview-center">
+              <div class="preview-screen" id="previewScreen"><div class="safe-guide" id="safeGuide" hidden><span>AREA AMAN</span></div>
+                <canvas
+                  id="previewCanvas"
+                  width="720"
+                  height="1280"
+                  aria-label="Pratinjau video hasil"
+                  hidden
+                ></canvas>
+                <div class="preview-empty" id="previewEmpty">
+                  <span class="preview-kicker">KLIPIN STUDIO</span>
+                  <div class="orb orb-one"></div>
+                  <div class="orb orb-two"></div>
+                  <div class="preview-typography">
+                    <span>Satu</span><span>momen.</span><em>Banyak cerita.</em>
+                  </div>
+                  <div class="preview-empty-caption">
+                    Tambahkan video<br /><strong>untuk mulai berkarya.</strong>
+                  </div>
+                  <div class="preview-bottom-brand">klipin.</div>
+                </div>
+              </div>
+            </div>
+            <div class="preview-playback">
+              <button
+                type="button"
+                id="playPreview"
+                class="icon-button play-button"
+                aria-label="Putar pratinjau"
+                disabled
+              >
+                <svg><use href="#i-play" /></svg></button
+              ><span id="previewTime">00:00 <span>/ 00:00</span></span
+              ><span class="resolution-label" id="resolutionLabel">720p</span>
+            </div>
+            <div class="preview-note">
+              <span class="preview-note-dot"></span
+              ><span>Pratinjau langsung dari pengaturanmu</span>
+            </div>
+          </section>
+
+          <aside class="panel settings-panel" aria-label="Pengaturan klip">
+            <div class="panel-heading">
+              <h2>Sentuhan akhir</h2>
+              <svg class="muted-icon"><use href="#i-move" /></svg>
+            </div>
+            <div class="settings-body">
+              <fieldset class="setting-group">
+                <legend>Format video</legend>
+                <div
+                  class="aspect-options"
+                  role="group"
+                  aria-label="Rasio video"
+                >
+                  <button
+                    type="button"
+                    class="aspect-button active"
+                    data-aspect="9:16"
+                    aria-pressed="true"
+                  >
+                    <span class="ratio-shape portrait"></span
+                    ><span>9:16</span></button
+                  ><button
+                    type="button"
+                    class="aspect-button"
+                    data-aspect="1:1"
+                    aria-pressed="false"
+                  >
+                    <span class="ratio-shape square"></span
+                    ><span>1:1</span></button
+                  ><button
+                    type="button"
+                    class="aspect-button"
+                    data-aspect="16:9"
+                    aria-pressed="false"
+                  >
+                    <span class="ratio-shape landscape"></span><span>16:9</span>
+                  </button>
+                </div>
+                <span class="setting-help" id="aspectHelp"
+                  >Reels, TikTok, dan YouTube Shorts</span
+                >
+              </fieldset>
+              <div class="setting-group">
+                <label for="fitMode">Framing</label
+                ><select id="fitMode">
+                  <option value="cover">Penuhi frame</option>
+                  <option value="contain">Tampilkan video utuh</option>
+                </select>
+                <div class="range-heading">
+                  <label for="cropX">Posisi horizontal</label
+                  ><span id="cropValue">50%</span>
+                </div>
+                <input
+                  type="range"
+                  id="cropX"
+                  min="0"
+                  max="100"
+                  value="50"
+                  aria-label="Posisi crop horizontal"
+                />
+                <div class="range-heading"><label for="cropY">Posisi vertikal</label><span id="cropYValue">50%</span></div>
+                <input type="range" id="cropY" min="0" max="100" value="50" aria-label="Posisi crop vertikal" />
+                <span class="setting-help"
+                  >Geser untuk crop manual. Untuk koreksi tracking tanpa menghapus jalur, edit keyframe.</span
+                ><button
+                  type="button"
+                  class="button secondary full-width"
+                  id="autoFrame"
+                  disabled
+                >
+                  Framing otomatis</button
+                ><span class="setting-help" id="trackingStatus"
+                  >Crop manual</span
+                ><button id="editKeyframes" class="button secondary full-width" type="button" disabled>Edit keyframe crop</button>
+              </div>
+              <div class="setting-group">
+                <label class="toggle-label" for="captionsToggle"
+                  ><span
+                    ><svg><use href="#i-caption" /></svg>Subtitle</span
+                  ><span class="switch"
+                    ><input
+                      type="checkbox"
+                      id="captionsToggle"
+                      checked /><span></span></span
+                ></label>
+                <div
+                  class="theme-options"
+                  role="group"
+                  aria-label="Gaya subtitle"
+                >
+                  <button
+                    type="button"
+                    data-theme="studio"
+                    class="theme-option active"
+                    aria-pressed="true"
+                  >
+                    <span class="theme-sample studio-sample">Aa</span
+                    ><span>Studio</span></button
+                  ><button
+                    type="button"
+                    data-theme="bold"
+                    class="theme-option"
+                    aria-pressed="false"
+                  >
+                    <span class="theme-sample bold-sample">Aa</span
+                    ><span>Bold</span></button
+                  ><button
+                    type="button"
+                    data-theme="clean"
+                    class="theme-option"
+                    aria-pressed="false"
+                  >
+                    <span class="theme-sample clean-sample">Aa</span
+                    ><span>Clean</span>
+                  </button>
+                </div>
+              </div>
+              <label class="word-toggle"
+                ><input type="checkbox" id="wordHighlight" checked /> Sorot kata
+                saat diucapkan</label
+              >
+              <div class="setting-group"><label for="captionGroup">Tempo subtitle</label><select id="captionGroup"><option value="punch">Kinetik · hingga 4 kata</option><option value="standard">Standar · hingga 6 kata</option></select></div>
+              <div class="setting-group"><label for="captionPosition">Posisi subtitle</label><select id="captionPosition"><option value="safe">Safe area · vertikal</option><option value="standard">Standar</option></select><label class="word-toggle"><input type="checkbox" id="showSafeGuide" /> Panduan safe area (preview)</label></div>
+              <div class="setting-group motion-setting">
+                <label class="toggle-label" for="motionToggle"
+                  ><span
+                    ><svg><use href="#i-motion" /></svg>Motion cards</span
+                  ><span class="switch"
+                    ><input
+                      type="checkbox"
+                      id="motionToggle"
+                      checked /><span></span></span
+                ></label>
+                <p class="setting-help">
+                  Sorot angka dan kata penting dari subtitle dengan kartu
+                  visual.
+                </p>
+                <span class="motion-count" id="motionCount"
+                  >Impor subtitle untuk membuat kartu</span
+                ><button
+                  type="button"
+                  class="button secondary full-width"
+                  id="editMotion"
+                >
+                  Edit kartu motion</button
+                ><button
+                  type="button"
+                  class="button secondary full-width"
+                  id="editBroll"
+                >
+                  B-roll gambar sendiri
+                </button>
+              </div>
+              <div class="setting-group text-settings">
+                <label for="clipTitle">Judul klip <span>opsional</span></label
+                ><input
+                  type="text"
+                  id="clipTitle"
+                  maxlength="100"
+                  placeholder="Beri cerita ini sebuah judul"
+                /><label for="resolutionSelect">Resolusi</label
+                ><select id="resolutionSelect">
+                  <option value="360">360p (hemat)</option>
+                  <option value="720" selected>720p</option>
+                  <option value="1080">1080p</option></select
+                ><label for="renderProfile">Profil render MP4</label><select id="renderProfile"><option value="fast">Cepat · preview</option><option value="balanced">Seimbang · harian</option><option value="quality">Kualitas · final</option></select><label class="word-toggle"><input type="checkbox" id="deliveryPackage" checked /> Batch: sertakan SRT &amp; metadata</label><label for="brandInput">Label brand</label
+                ><input
+                  type="text"
+                  id="brandInput"
+                  maxlength="32"
+                  value="KLIPIN"
+                  placeholder="Nama brand kamu"
+                />
+                <span id="presetStatus" class="setting-help">Preset pribadi disimpan hanya di browser ini.</span>
+                <button id="savePreset" class="button secondary full-width" type="button">Simpan preset pribadi</button>
+                <button id="applyPreset" class="button secondary full-width" type="button" disabled>Gunakan preset</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <section class="panel timeline-panel" aria-label="Timeline video">
+          <div class="panel-heading">
+            <h2>Timeline</h2>
+            <div class="timeline-heading-right">
+              <span id="timelineSelected">Belum ada rentang</span
+              ><button
+                type="button"
+                id="audioWaveform"
+                class="text-button"
+                disabled
+              >
+                Waveform</button
+              ><span class="small-chip">6 track</span>
+            </div>
+          </div>
+          <div class="timeline-controls">
+            <button
+              type="button"
+              class="icon-button"
+              id="timelinePlay"
+              aria-label="Putar video"
+              disabled
+            >
+              <svg><use href="#i-play" /></svg></button
+            ><span class="timecode" id="timelineTime">00:00.0</span
+            ><input
+              type="range"
+              id="seekBar"
+              min="0"
+              max="100"
+              value="0"
+              step="0.05"
+              disabled
+              aria-label="Geser posisi video"
+            /><span id="timelineDuration">00:00</span>
+          </div>
+          <div class="timeline-grid" id="timelineGrid">
+            <div class="track-label">
+              <svg><use href="#i-studio" /></svg>Video
+            </div>
+            <div class="track-lane" id="videoTrack">
+              <span class="track-empty"
+                >Impor video untuk melihat timeline</span
+              >
+            </div>
+            <div class="track-label" title="Segmen dengan bukti audio-visual; ID anonim per shot">
+              <svg><use href="#i-sound" /></svg>Speaker
+            </div>
+            <div class="track-lane" id="speakerTrack"></div>
+            <div class="track-label"><svg><use href="#i-studio" /></svg>Crop</div><div class="track-lane" id="cropTrack"></div>
+            <div class="track-label">
+              <svg><use href="#i-motion" /></svg>Motion
+            </div>
+            <div class="track-lane" id="motionTrack"></div>
+            <div class="track-label">
+              <svg><use href="#i-caption" /></svg>Subtitle
+            </div>
+            <div class="track-lane" id="captionTrack"></div>
+            <div class="track-label">
+              <svg><use href="#i-sound" /></svg>Audio
+            </div>
+            <div class="track-lane" id="audioTrack"></div>
+          </div>
+          <div class="timeline-footer">
+            <span><span class="selected-key"></span>Rentang terpilih</span
+            ><span class="timeline-help"><kbd>Space</kbd> putar / jeda</span>
+          </div>
+        </section>
+
+        <div class="mode-note">
+          <svg><use href="#i-info" /></svg>
+          <p id="modeNote">
+            Mode browser: ekspor video berjalan mengikuti durasi klip.
+            Transkripsi AI dan render MP4 tersedia melalui mesin lokal.
+          </p>
+          <button type="button" class="text-button" id="engineGuide">
+            Pelajari caranya
+          </button>
+        </div>
+        <footer class="app-footer">
+          <span>Editor short video</span
+          ><span>Klipin Studio · Private workspace</span>
+        </footer>
+      </main>
+    </div>
+
+    <input
+      id="videoInput"
+      type="file"
+      accept="video/*,.mp4,.webm,.mov,.m4v"
+      hidden
+    />
+    <input id="srtInput" type="file" accept=".srt,.vtt,text/plain" hidden />
+
+    <dialog id="transcriptDialog" class="dialog transcript-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">TEKS YANG MENGIKUTI CERITA</span>
+          <h2>Subtitle & transkrip</h2>
+        </div>
+        <button
+          type="button"
+          class="icon-button"
+          data-close="transcriptDialog"
+          aria-label="Tutup subtitle"
+        >
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <p class="dialog-intro">
+        Impor file SRT atau tempel subtitle bertimestamp. Waktu subtitle
+        mengikuti video sumber.
+      </p>
+      <div class="transcript-toolbar">
+        <button type="button" id="importSrt" class="button secondary">
+          <svg><use href="#i-upload" /></svg>Impor SRT</button
+        ><label class="sr-only" for="aiLanguage">Bahasa transkripsi</label
+        ><select id="aiLanguage">
+          <option value="id">Indonesia</option>
+          <option value="en">English</option>
+          <option value="auto">Otomatis</option></select
+        ><label class="sr-only" for="aiModel">Model</label
+        ><select id="aiModel">
+          <option value="tiny">Tiny · cepat</option>
+          <option value="base" selected>Base · seimbang</option>
+          <option value="small">Small · akurat</option></select
+        ><button
+          type="button"
+          id="transcribeAI"
+          class="button secondary"
+          disabled
+        >
+          <svg><use href="#i-caption" /></svg>Transkripsi AI</button
+        ><span id="asrStatus">AI tersedia di mesin lokal</span>
+      </div>
+      <label for="srtText" class="sr-only">Isi subtitle berformat SRT</label
+      ><textarea
+        id="srtText"
+        spellcheck="false"
+        placeholder="1&#10;00:00:01,000 --> 00:00:04,000&#10;Kalimat pertama dari videomu.&#10;&#10;2&#10;00:00:04,000 --> 00:00:07,000&#10;Berikutnya, bagian yang menarik."
+      ></textarea>
+      <p class="form-error" id="transcriptError" role="alert" hidden></p>
+      <div class="dialog-bottom">
+        <span id="transcriptCount">0 baris subtitle</span>
+        <div>
+          <button
+            type="button"
+            class="button ghost"
+            data-close="transcriptDialog"
+          >
+            Batal</button
+          ><button type="button" id="applyTranscript" class="button primary">
+            Terapkan subtitle
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="exportDialog" class="dialog export-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">SIAP DIBAWA KE DUNIA</span>
+          <h2>Ekspor ceritamu</h2>
+        </div>
+        <button
+          type="button"
+          class="icon-button"
+          data-close="exportDialog"
+          aria-label="Tutup ekspor"
+        >
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div class="export-summary">
+        <span id="exportRange">00:00 — 00:00</span
+        ><span id="exportFormat">9:16 · 720p</span>
+      </div>
+      <div class="export-options">
+        <button type="button" class="export-option" id="exportWebm">
+          <span class="export-icon"
+            ><svg><use href="#i-studio" /></svg></span
+          ><span
+            ><strong>Video browser</strong
+            ><small
+              >Render di browser, termasuk subtitle dan motion</small
+            ></span
+          ><span class="option-badge">BROWSER</span></button
+        ><button type="button" class="export-option" id="exportMp4" disabled>
+          <span class="export-icon"
+            ><svg><use href="#i-studio" /></svg></span
+          ><span
+            ><strong>Video MP4</strong
+            ><small id="mp4Availability"
+              >Memerlukan mesin lokal Klipin</small
+            ></span
+          ><span class="option-badge">LOKAL</span></button
+        ><label class="audio-normalize"
+          ><input id="normalizeAudio" type="checkbox" checked />Ratakan volume
+          suara saat ekspor MP4</label
+        ><button type="button" class="export-option" id="exportSrt">
+          <span class="export-icon"
+            ><svg><use href="#i-caption" /></svg></span
+          ><span
+            ><strong>File subtitle SRT</strong
+            ><small>Subtitle untuk rentang klip yang dipilih</small></span
+          ><span class="extension-label">.srt</span></button
+        ><button type="button" class="export-option" id="exportProject">
+          <span class="export-icon"
+            ><svg><use href="#i-folder" /></svg></span
+          ><span
+            ><strong>Pengaturan proyek</strong
+            ><small>Simpan keputusan edit untuk dilanjutkan nanti</small></span
+          ><span class="extension-label">.json</span>
+        </button>
+      </div>
+      <p class="export-footnote">
+        WebM dirender sesuai waktu klip. Jaga tab tetap terbuka selama proses.
+        Untuk video panjang, gunakan render MP4 lokal.
+      </p>
+    </dialog>
+
+    <dialog id="autoDialog" class="dialog auto-dialog">
+      <div class="dialog-heading">
+        <div>
+          <h2>Auto clipping</h2>
+          <p class="dialog-intro">
+            Satu proses untuk menemukan, membingkai, dan merender short.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="icon-button"
+          data-close="autoDialog"
+          aria-label="Tutup auto clipping"
+        >
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div class="auto-stages">
+        <div>
+          <svg><use href="#i-caption" /></svg><span>Transkrip</span>
+        </div>
+        <div>
+          <svg><use href="#i-cut" /></svg><span>Clipping</span>
+        </div>
+        <div>
+          <svg><use href="#i-studio" /></svg><span>Framing</span>
+        </div>
+        <div>
+          <svg><use href="#i-motion" /></svg><span>Motion</span>
+        </div>
+      </div>
+      <div class="auto-settings">
+        <label
+          >Sumber transkrip<select id="autoTranscript">
+            <option value="auto">SRT jika ada / Whisper AI</option>
+            <option value="provided">Transkrip yang sudah ada</option>
+            <option value="audio">Tanpa transkrip · sinyal audio</option>
+          </select></label
+        >
+        <label
+          >Bahasa<select id="autoLanguage">
+            <option value="id">Indonesia</option>
+            <option value="en">English</option>
+            <option value="auto">Deteksi otomatis</option>
+          </select></label
+        >
+        <label
+          >Model Whisper<select id="autoModel">
+            <option value="tiny">Tiny · ringan</option>
+            <option value="base" selected>Base · seimbang</option>
+            <option value="small">Small · lebih berat</option>
+          </select></label
+        >
+        <label
+          >Target durasi<select id="autoDuration">
+            <option value="15">15 detik</option>
+            <option value="30">30 detik</option>
+            <option value="45">45 detik</option>
+            <option value="60">60 detik</option>
+            <option value="90">90 detik</option>
+          </select></label
+        >
+        <label
+          >Maksimum klip<select id="autoCount">
+            <option value="1">1 klip</option>
+            <option value="2">2 klip</option>
+            <option value="3" selected>3 klip</option>
+            <option value="5">5 klip</option>
+            <option value="8">8 klip</option>
+          </select></label
+        >
+        <label
+          >Resolusi<select id="autoResolution">
+            <option value="360">360p · cepat</option>
+            <option value="720">720p</option>
+            <option value="1080">1080p</option>
+          </select></label
+        >
+        <label>Profil render<select id="autoProfile"><option value="fast">Cepat · draft</option><option value="balanced">Seimbang</option><option value="quality">Kualitas final</option></select></label>
+        <label>Seleksi klip<select id="autoRankMode">
+          <option value="smart">AI multilingual · konteks &amp; variasi</option>
+          <option value="editorial">Editorial · tanpa unduhan model</option>
+          <option value="ollama">Ollama lokal · jika dikonfigurasi</option>
+        </select></label>
+        <label>Strategi framing<select id="autoFramingMode">
+          <option value="speaker">Neural landmark · speaker</option><option value="light">Mouth motion · ringan</option>
+          <option value="face">Kontinuitas wajah</option>
+        </select></label>
+        <label>Gaya motion<select id="autoGraphicsMode">
+          <option value="cinematic">Cinematic · kinetic visual</option><option value="editorial">Editorial · cutaway animasi</option>
+          <option value="overlay">Overlay · pertahankan video</option>
+        </select></label>
+        <label class="layer-wide" for="autoFocus">Topik prioritas opsional<input id="autoFocus" maxlength="180" placeholder="Misalnya: investasi saham" /></label>
+      </div>
+      <div class="auto-options">
+        <label
+          ><input type="checkbox" id="autoTrack" checked /><span
+            >Framing otomatis
+            <small>Estimasi speaker dari landmark wajah + VAD; fallback jika ambigu</small></span
+          ></label
+        >
+        <label
+          ><input type="checkbox" id="autoGraphics" checked /><span
+            >Motion graphics otomatis
+            <small
+              >Angka, perbandingan, persentase, langkah, dan ilustrasi topik
+              dari transkrip</small
+            ></span
+          ></label
+        >
+        <label
+          ><input type="checkbox" id="autoTitle" /><span
+            >Judul hook pada video
+            <small>Opsional; subtitle tetap mengikuti ucapan</small></span
+          ></label
+        >
+        <label
+          ><input type="checkbox" id="autoRender" checked /><span
+            >Render MP4 dan ZIP langsung
+            <small>Matikan untuk meninjau rencana klip dahulu</small></span
+          ></label
+        >
+        <label><input type="checkbox" id="autoDelivery" checked /><span>Paket upload per klip<small>MP4, subtitle SRT relatif klip, judul &amp; kutipan transkrip</small></span></label>
+        <label
+          ><input type="checkbox" id="autoFallback" checked /><span
+            >Izinkan fallback tanpa transkrip
+            <small
+              >Jika ASR gagal: sinyal audio / interval, bukan pemahaman isi;
+              tanpa subtitle atau motion semantik</small
+            ></span
+          ></label
+        >
+      </div>
+      <p class="auto-runtime" id="autoRuntime"></p>
+      <div class="dialog-bottom">
+        <span id="autoFormat"></span
+        ><button type="button" class="button primary" id="startAuto">
+          Mulai proses <svg><use href="#i-motion" /></svg>
+        </button>
+      </div>
+    </dialog>
+
+    <dialog id="progressDialog" class="dialog progress-dialog">
+      <div class="progress-icon">
+        <svg><use href="#i-motion" /></svg>
+      </div>
+      <span class="eyebrow" id="progressEyebrow">MEMBUAT HASIL AKHIR</span>
+      <h2 id="progressTitle">Menyiapkan ekspor…</h2>
+      <p id="progressMessage">Sebentar, kami menyiapkan klipmu.</p>
+      <progress id="progressBar" max="1" value="0"></progress
+      ><span id="progressPercent">0%</span
+      ><button type="button" class="button secondary" id="cancelTask">
+        Batalkan
+      </button>
+      <button type="button" class="button danger" id="stopLocalJob" hidden>Hentikan proses</button>
+    </dialog>
+
+    <dialog id="jobsDialog" class="dialog workflow-dialog">
+      <div class="dialog-heading"><div><h2>Antrean pekerjaan</h2><p class="dialog-intro">Riwayat proses lokal dan checkpoint yang dapat dilanjutkan.</p></div><button class="icon-button" data-close="jobsDialog" aria-label="Tutup antrean"><svg><use href="#i-close" /></svg></button></div>
+      <div class="workflow-toolbar"><span id="jobsSummary" class="muted">Memuat antrean…</span><button id="refreshJobs" class="button secondary compact">Segarkan</button></div>
+      <div id="jobsList" class="workflow-list"></div>
+    </dialog>
+    <dialog id="libraryDialog" class="dialog workflow-dialog">
+      <div class="dialog-heading"><div><h2>Pustaka lokal</h2><p class="dialog-intro">Buka sumber, draft, dan hasil tanpa mencari ulang file.</p></div><button class="icon-button" data-close="libraryDialog" aria-label="Tutup pustaka"><svg><use href="#i-close" /></svg></button></div>
+      <div class="storage-panel"><div><span class="eyebrow">PENYIMPANAN KLIPIN</span><strong id="storageUsed">—</strong><span id="storageFree"></span></div><div><label for="exportDirectory">Folder salinan ekspor (opsional)</label><div class="path-input"><input id="exportDirectory" placeholder="C:\Users\Lenovo\Videos\Klipin" maxlength="4096"><button id="saveExportDirectory" class="button secondary compact">Simpan</button></div><small id="runtimePath">Gunakan folder yang sudah ada. Kosongkan untuk penyimpanan internal saja.</small></div></div>
+      <div class="workflow-toolbar"><div class="workflow-tabs"><button class="workflow-tab active" data-library-tab="outputs">Hasil</button><button class="workflow-tab" data-library-tab="projects">Draft</button><button class="workflow-tab" data-library-tab="sources">Sumber</button></div><button id="refreshLibrary" class="button secondary compact">Segarkan</button></div>
+      <div id="libraryList" class="workflow-list"></div>
+    </dialog>
+
+    <dialog id="projectsDialog" class="dialog projects-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">LANJUTKAN IDEMU</span>
+          <h2>Proyek tersimpan</h2>
+        </div>
+        <button
+          type="button"
+          class="icon-button"
+          data-close="projectsDialog"
+          aria-label="Tutup proyek"
+        >
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <p class="dialog-intro">
+        Pengaturan edit tersimpan di browser ini. File video tetap berada di
+        perangkatmu dan perlu dipilih kembali.
+      </p>
+      <div id="projectsList" class="projects-list"></div>
+      <button class="button secondary" id="importProject">
+        Buka file proyek JSON
+      </button>
+    </dialog>
+
+    <dialog id="guideDialog" class="dialog guide-dialog">
+      <div class="dialog-heading">
+        <div>
+          <span class="eyebrow">MULAI DARI SATU MOMEN</span>
+          <h2>Kenali studionya</h2>
+        </div>
+        <button
+          type="button"
+          class="icon-button"
+          data-close="guideDialog"
+          aria-label="Tutup panduan"
+        >
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div class="guide-steps">
+        <article>
+          <span class="guide-step-icon"
+            ><svg><use href="#i-upload" /></svg
+          ></span>
+          <div>
+            <h3>Impor video sumber</h3>
+            <p>
+              Pilih video dari perangkat. Gunakan demo tanpa suara untuk
+              menjelajahi editor sebelum mengimpor video sendiri.
+            </p>
+          </div>
+        </article>
+        <article>
+          <span class="guide-step-icon"
+            ><svg><use href="#i-cut" /></svg
+          ></span>
+          <div>
+            <h3>Pilih momen yang utuh</h3>
+            <p>
+              Atur waktu mulai dan selesai. Dengan subtitle SRT, tombol Cari
+              momen mengusulkan potongan dari isi transkrip. Usulan ini memakai
+              aturan teks, bukan prediksi viral.
+            </p>
+          </div>
+        </article>
+        <article>
+          <span class="guide-step-icon"
+            ><svg><use href="#i-motion" /></svg
+          ></span>
+          <div>
+            <h3>Berikan sentuhanmu</h3>
+            <p>
+              Pilih format, geser crop, dan sesuaikan gaya subtitle. Motion
+              cards menyorot angka atau kata penting memakai template tipografi.
+              Framing manual tersedia di browser; mode lokal memiliki opsi face
+              detection berbasis OpenCV.
+            </p>
+          </div>
+        </article>
+        <article>
+          <span class="guide-step-icon"
+            ><svg><use href="#i-download" /></svg
+          ></span>
+          <div>
+            <h3>Ekspor klip</h3>
+            <p>
+              Video WebM atau MP4 (sesuai dukungan browser) dibuat di browser
+              dengan subtitle dan motion yang terlihat di pratinjau. SRT dan
+              pengaturan proyek juga bisa diunduh.
+            </p>
+          </div>
+        </article>
+      </div>
+      <div class="engine-guide" id="localEngineSection">
+        <span class="small-chip">MESIN LOKAL</span>
+        <h3>Aktifkan transkripsi AI dan MP4.</h3>
+        <p>
+          Jalankan paket Klipin di laptop dengan Python dan FFmpeg. Buka
+          aplikasi dari alamat lokal yang ditampilkan saat mesin berjalan.
+        </p>
+        <p>
+          Pasang dependensi AI opsional untuk mengaktifkan faster-whisper. Model
+          diunduh saat transkripsi pertama; setelah tersimpan, transkripsi dapat
+          berjalan lokal. Kecepatan bergantung pada perangkat.
+        </p>
+        <p class="guide-note">
+          Situs ini tidak mengakses terminal laptop otomatis. Mode browser tetap
+          dapat dipakai tanpa mesin lokal.
+        </p>
+      </div>
+      <div class="dialog-bottom">
+        <span>Butuh ide awal? Coba demo di studio.</span
+        ><button type="button" class="button primary" data-close="guideDialog">
+          Mulai berkarya
+        </button>
+      </div>
+    </dialog>
+
+    <dialog id="motionDialog" class="dialog">
+      <div class="dialog-heading">
+        <h2>Motion cards</h2>
+        <button
+          class="icon-button"
+          data-close="motionDialog"
+          aria-label="Tutup"
+        >
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <p class="dialog-intro">
+        Kartu tipografi tampil mengikuti waktu sumber. Buat otomatis dari angka
+        atau ubah dengan tangan.
+      </p>
+      <div id="motionRows" class="layer-list"></div>
+      <div class="dialog-bottom">
+        <button class="button secondary" id="addMotion">Tambah kartu</button
+        ><button class="button ghost" id="autoMotion">
+          Buat dari transkrip</button
+        ><button class="button primary" data-close="motionDialog">
+          Selesai
+        </button>
+      </div>
+    </dialog>
+    <dialog id="brollDialog" class="dialog">
+      <div class="dialog-heading">
+        <h2>B-roll gambar</h2>
+        <button class="icon-button" data-close="brollDialog" aria-label="Tutup">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <p class="dialog-intro">
+        Tambahkan gambar milikmu sebagai visual sisipan. Audio video sumber
+        tetap digunakan.
+      </p>
+      <div id="brollRows" class="layer-list"></div>
+      <div class="dialog-bottom">
+        <button class="button secondary" id="addBroll">Pilih gambar</button
+        ><button class="button primary" data-close="brollDialog">
+          Selesai
+        </button>
+      </div>
+    </dialog>
+    <dialog id="sourceDialog" class="dialog">
+      <div class="dialog-heading">
+        <h2>Impor sumber</h2>
+        <button
+          class="icon-button"
+          data-close="sourceDialog"
+          aria-label="Tutup"
+        >
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <p class="dialog-intro">
+        Klipin mendukung video milikmu dari perangkat atau link file video
+        langsung yang mengizinkan akses browser.
+      </p>
+      <button class="button secondary full-width" id="sourceChoose">
+        Pilih file video</button
+      ><label class="field-label" for="videoUrl">URL file MP4 / WebM</label
+      ><input
+        type="url"
+        id="videoUrl"
+        placeholder="https://.../video.mp4"
+      /><label class="word-toggle"
+        ><input id="urlPermission" type="checkbox" /> Saya memiliki hak untuk
+        menggunakan video ini.</label
+      ><button class="button primary full-width" id="loadUrl">
+        Impor link file
+      </button>
+      <div class="engine-guide">
+        <h3>Video YouTube milikmu</h3>
+        <p>
+          Unduh video dari akun YouTube Studio, lalu impor file MP4 ke Klipin.
+        </p>
+        <a
+          class="text-button"
+          href="https://studio.youtube.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Buka YouTube Studio</a
+        >
+      </div>
+    </dialog>
+    <input
+      id="brollInput"
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      hidden
+    /><input
+      id="projectInput"
+      type="file"
+      accept=".json,application/json"
+      hidden
+    />
+    <div
+      id="toastRegion"
+      class="toast-region"
+      aria-live="polite"
+      aria-atomic="false"
+    ></div>
+    <script type="module" src="./app.js"></script>
+  <dialog id="keyframeDialog" class="modal"><div class="modal-header"><div><h2>Keyframe crop</h2><p id="keyframeCount">0/60 keyframe · waktu video sumber</p></div><button class="icon-button" data-close="keyframeDialog" aria-label="Tutup keyframe">×</button></div>
+<div class="modal-body"><label for="keyframeTime">Waktu sumber (detik)</label><input id="keyframeTime" type="number" min="0" max="7200" step=".01" value="0" />
+<div class="range-heading"><label for="keyframeX">X · horizontal</label><span id="keyframeXValue">50%</span></div><input id="keyframeX" type="range" min="0" max="100" value="50" />
+<div class="range-heading"><label for="keyframeY">Y · vertikal</label><span id="keyframeYValue">50%</span></div><input id="keyframeY" type="range" min="0" max="100" value="50"/>
+<div class="preset-actions"><button id="keyframeSeek" class="button secondary" type="button">Lihat frame</button><button id="upsertKeyframe" class="button primary" type="button">Tambah / perbarui</button></div>
+<div id="keyframeRows"></div><div class="preset-actions"><button id="clearKeyframes" class="button secondary">Hapus jalur crop</button><button class="button primary" data-close="keyframeDialog">Selesai</button></div></div></dialog>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# Optional. Install to enable local speech-to-text, speaker VAD and smart embeddings.
+# Model weights download on the first explicit transcription request.
+-r requirements.txt
+faster-whisper>=1.1,<2
+socksio>=1,<2  # Optional SOCKS proxy support for official model downloads.
+# Local semantic rank model (shared with Whisper runtime).
+onnxruntime>=1.17,<2
+tokenizers>=0.15,<1
+huggingface-hub>=0.21,<3

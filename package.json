@@ -1,0 +1,9 @@
+{
+  "name": "klipin-studio",
+  "version": "0.7.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/engine_test.mjs"
+  }
+}

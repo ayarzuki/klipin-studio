@@ -1,0 +1,112 @@
+# Arsitektur teknis
+
+## Struktur
+
+```
+klipin/
+  AGENTS.md                 instruksi kerja model berikut
+  README.md                 instalasi dan penggunaan
+  run-windows.bat           setup inti + launcher Windows
+  enable-ai-windows.bat     setup Whisper dan OpenCV opsional
+  run.sh                    Linux/macOS
+  requirements*.txt         inti, AI, vision, dev
+  dist/
+    index.html              shell editor, dialog, kontrol
+    styles.css              sistem desain + responsive layout
+    app.js                  state editor, timeline, event, API, proyek
+    engine.js               parse/rebase SRT, kandidat, motion, render canvas, MediaRecorder
+    demo.mp4 / demo.srt     demo original silent
+  backend/
+    app.py                  FastAPI, validasi upload, job executor, transkripsi, FFmpeg, ZIP
+    intelligence.py         Ollama editorial ranking, OpenCV continuity (x/y), crop expression
+    editorial.py            Smart MiniLM ONNX candidate ranker + editorial fallback
+    speaker.py              VAD + Haar estimator ringan
+    landmarks.py            MediaPipe geometry + VAD fusion
+    captions.py             grouping word timing
+    cinematic.py            kinetic ASS layout
+    motion_scene.py         Original editorial ASS motion scenes
+    automation.py           kandidat transkrip, fallback RMS, scene planner
+  run-ai-windows.bat        launcher dengan AI dan vision
+    launcher.py             menunggu health sebelum browser dibuka
+  scripts/build_portable.py hasilkan HTML standalone dari source dist
+  scripts/qa_auto.py        smoke test ASR/face/motion/ZIP pada video nyata
+  tests/
+    engine_test.mjs         assertions fungsi murni engine
+    backend_test.py         integration nyata FFmpeg
+  docs/                    memori proyek
+```
+
+## Alur
+
+1. Browser memuat File→Object URL; video element menjadi sumber playback.
+2. Metadata membaca durasi dan dimensi; state menyimpan rentang clip, caption, crop, motion, gambar dan gaya.
+3. ASR (opsional) menyalin video ke localhost, decode PCM mono 16 kHz via FFmpeg, membuat segments/words. SRT import menyediakan cue frasa tanpa word timing.
+4. Browser-only `proposeClips` memilih rentang dari transkrip berdasar batas waktu, pertanyaan, angka dan kata pembelajaran; Ollama dapat merangking kandidat, bukan membuat waktu palsu.
+5. Canvas menampilkan video, reframe, overlay B-roll, judul/brand, motion, subtitle. Track timeline berasal dari rentang sungguhan (audio indikator rentang; klik Waveform pada mode lokal untuk 160 puncak sampel audio FFmpeg).
+6. Export browser mencatat canvas captureStream dan audio sumber melalui AudioContext/MediaStreamDestination; MediaRecorder memilih MIME yang browser dukung. File tidak diposting ke Site.
+7. Export lokal menyalin media ke runtime, FFmpeg menggunakan crop statis atau keyframe expression, image overlay, ASS, H.264/AAC, normalisasi opsional. Batch merender sequential dan mengemas hasil dalam ZIP. Auto pipeline menjalankan satu job untuk transkripsi, kandidat non-overlap, tracking per klip, template motion, render opsional. Contract rinci ada AUTO-PIPELINE.md.
+
+## State/contract
+
+`start`, `end`, `captions[].start/end`, `captions[].words[].start/end`, `motionCards[].start/end`, `broll[].start/end`, `cropKeyframes[].time` semuanya **detik waktu SUMBER**. Rebase ke 0 hanya di export. `aspect` 9:16/1:1/16:9. `width` artinya pendek sisi output 360/720/1080, misalnya 720→720×1280 portrait atau 1280×720 landscape. `cropX` 0 kiri, 1 kanan; `cropY` 0 atas, 1 bawah. `cropKeyframes` interpolasi linear `time,x,y`; y default .5. Scene cards: kind, secondary, metric (0–1), motif dan layout selain label/value/start/end. `broll` data JPEG/PNG yang sudah dikompres browser; draft browser metadata-only, draft server dan JSON ekspor menyertakan gambar. `captions` memuat teks dan opsional word timestamps. `theme` studio/bold/clean. State schema draft JSON = 7; v3/v4/v5/v6 tetap diterima; moments menyimpan rencana independen dan overlayTitle. Export runtime tidak tersimpan dalam draft.
+
+Preview / MP4 berbagi keputusan edit, tetapi typography/gradient/card shape masih berbeda (ASS dan canvas). SRT tidak berisi style atau word timing. Jangan klaim WYSIWYG pixel-identical sampai renderer disatukan atau visual regression lulus.
+
+## API lokal
+
+| Method dan path | Contract |
+| --- | --- |
+| GET `/api/health` | ok, ffmpeg, asr_available (paket), vision_available (paket), semantic_configured (env), embedding_supported, speaker_estimation, mode, version, limits |
+| POST `/api/upload` | multipart `file`; metadata id,name,duration,width,height,has_audio,url,size_bytes |
+| GET `/api/media/{id}` | media lokal, HTTP range |
+| POST `/api/transcribe/{id}` | `{language,model}`; job result segments dan words |
+| GET `/api/waveform/{id}` | `has_audio`, `peaks` 160 sampel amplitudo asli FFmpeg |
+| POST `/api/rank` | `{candidates:[id,start,end,title,text]}` maks 20; job result clips dengan score editorial |
+| POST `/api/auto/{id}` | AutoRequest; job result clips/captions/transcript_method/clipping_method/warnings/export; lihat AUTO-PIPELINE.md |
+| POST `/api/track/{id}` | `{start,end,aspect,mode}`; job result keyframes,detections,samples,method |
+| POST `/api/render/{id}` | state clip + normalizeAudio; job result url,filename,duration,width,height |
+| POST `/api/batch/{id}` | `{clips:[RenderRequest]}` maks 8; job result url,filename,count |
+| GET `/api/jobs/{id}` | status queued/running/cancelling/cancelled/interrupted/done/error, progress, attempt, checkpoints, request, result jika selesai |
+| GET `/api/exports/{filename}` | MP4 atau ZIP unduhan |
+
+Local storage v0.7: `KLIPIN_DATA_DIR` atau folder data user persisten OS (lihat README). Queue satu worker serial, maksimum 8 aktif; backend/jobs.py menyimpan request.json, record.json dan result.json terpisah (atomic write + fsync file). Checkpoints JSON per tahap; MP4 batch disimpan di jobs/<id>/clips setelah render dan probe berhasil, ZIP dipublikasikan melalui atomic replace. Restart menandai aktif interrupted, tidak otomatis meresume. Request dibekukan; resume/retry menggunakan ID sama dan attempt naik. Output belum selesai tidak bisa diunduh. Satu proses per runtime, tidak multi-process. Host/Origin guard tetap dan bind loopback. Durability pada pengujian process kill, bukan jaminan tahan disk rusak atau listrik putus.
+
+| API tambahan | Contract |
+| --- | --- |
+| GET `/api/jobs` | ringkasan riwayat + status + label |
+| POST `/api/jobs/{id}/cancel` | queued dibatalkan segera, running cancelling lalu cancelled |
+| POST `/api/jobs/{id}/resume`, `/retry` | hanya error/interrupted/cancelled, checkpoint dipakai ulang |
+| DELETE `/api/jobs/{id}?confirm=true` | hapus journal terminal; hasil aktif harus dihapus via pustaka dahulu |
+| GET `/api/library` | sources, projects, outputs, storage (total/breakdown/free), preferences |
+| GET/PUT `/api/preferences` | export_directory absolut existing writable, kosong internal |
+| POST `/api/library/projects` | {media_id,project}; ID draft tervalidasi, maks 15MB JSON |
+| GET `/api/library/projects/{id}` | draft + metadata sumber |
+| GET/HEAD `/api/library/clips/{job_id}/{index}` | MP4 per klip yang selesai |
+| POST `/api/library/outputs/{job_id}/copy` | salin ke preferensi folder, tidak menimpa |
+| DELETE `/api/library/{outputs|projects|sources}/{id}?confirm=true` | terkonfirmasi, internal saja; source diblokir jika referensi draft/job aktif atau recoverable |
+
+## Model AI dan batas
+
+Whisper faster-whisper CPU int8, VAD, word timing; bobot download saat eksplisit transkripsi. Model 1 instance untuk mengurangi reload. OpenCV Haar cascade mengidentifikasi bounding box wajah secara lokal (bukan identitas), kontinuitas wajah berbobot area dan posisi, smoothing x/y, reset pada perubahan scene perkiraan, tracker klasik 60 sampel maksimal/clip; tracker klasik bukan diarization; default v0.6 memakai landmarks.py (MediaPipe Face Landmarker + geometry/VAD); speaker.py sebagai mode light/fallback. Baca SMART-ENGINE.md. Ollama `127.0.0.1:11434/api/chat`, format JSON, model dari env; hasil model divalidasi terhadap ID asli. B-roll gambar milik pengguna, tidak menciptakan ilustrasi generatif. Persentase, perbandingan, langkah, kutipan dan topic cutaway dari teks; angka eksplisit atau kata bilangan Indonesia dengan unit; tidak menciptakan data faktual baru.
+
+## Pilihan desain
+
+Tanpa Node build step supaya mudah dipakai di laptop dan statically hostable. Python worker dipisah karena FFmpeg/ASR butuh proses yang lebih berat daripada web Worker hosting. Backend rentang dan file diperiksa oleh Pydantic/FFprobe. Mode pribadi tanpa akun/auth/billing. Guard lokal bukan autentikasi; jangan expose server ke jaringan. Model provider dapat diganti melalui interface hanya setelah kebutuhan biaya/pemrosesan diuji.
+
+## Contract tambahan 0.5
+
+RankingMode, framingMode dan graphicsMode di AutoRequest; MotionCard.layout optional default overlay. TrackRequest.mode speaker/face. Response clip.editorial (diagnostik 0–100), clip.tracking speaker_segments / counters; semua timestamp sumber. Draft v5 kompatibel v3/v4. Rincian data dan algoritme di SMART-ENGINE.md.
+
+
+## Contract v0.6
+
+- `AutoRequest.focus` maks180 karakter; `framingMode=speaker|light|face`, `graphicsMode=cinematic|editorial|overlay`, `captionGroup=punch|standard`. Default auto: speaker/cinematic/punch. `RenderRequest.cropY`, `captionGroup` (default standard untuk kompatibilitas). `MotionCard.layout=cinematic|editorial|overlay`.
+- `tracking.vision_method`, `landmark_frames`, `haar_fallback_frames`, `switch_times`, `landmark_fallback`. Haar per-frame hanya continuity jika model neural tidak menemukan wajah. Bukti AV adalah estimasi threshold, bukan akurasi.
+- `cropKeyframes` max60, upsert/delete waktu SUMBER, interpolate x/y; `manualEdited` menandai perubahan pengguna. Preset satu profil localStorage (brand, aspect, width, theme, captionGroup, graphicsMode, framingMode). Draft v6, baca 3/4/5 (caption standard untuk legacy).
+- Health flags `landmark_available`, `personal_local`. Model cache runtime. Pada v0.6 job metadata masih in-memory; diganti v0.7. 
+
+## Contract v0.7
+
+- `RenderRequest.renderProfile=fast|balanced|quality`, `captionPosition=standard|safe`, `clipName` opsional. `AutoRequest` menerima profile, position, deliveryPackage. `BatchRequest.deliveryPackage` default false untuk API lama, UI true.
+- MP4/ZIP + SRT/TXT/manifest; metadata caption berupa kutipan cue, bukan teks baru. Schema draft 7 membaca 3–6. Preset browser meliputi profile, caption position, delivery.
+- `backend/library.py`: daftar managed files, source guard, disk usage, salinan pilihan; eksternal tidak dibersihkan. `backend/privacy.py`: HF dan ONNX optional telemetry off. Native AI/model loading cooperative cancel; FFmpeg registered/kill.
