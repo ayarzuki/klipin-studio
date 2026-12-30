@@ -1,6 +1,6 @@
 # Smart engine 0.6 — contract dan batas
 
-Checkpoint 27 Desember 2026. Semua inferensi berjalan di CPU lokal. Ini adalah alpha, bukan benchmark kualitas produk.
+Checkpoint algoritme 27 Desember 2026; pembaruan STT v0.7.1 30 Desember. Ranking, framing dan rendering tetap lokal; transkripsi cloud opsional. Ini adalah alpha, bukan benchmark kualitas produk.
 
 ## Clipping yang lebih kontekstual
 
@@ -37,3 +37,6 @@ Ini memperkirakan speech presence + gerak mulut, bukan audio-to-face synchrony n
 
 ## v0.7 integration
 Model algoritme inti tidak diganti; checkpoint per stage, per klip dan delivery ditambah. Optional HF/ONNX telemetry dinonaktifkan melalui privacy.py (bukan jaminan semua library bebas network). QA egress membatasi retest model aktual; lihat QA-REPORT terbaru, jangan gunakan angka v0.6 sebagai benchmark v0.7.
+
+## v0.7.1
+Deepgram dan ElevenLabs menambah diarization audio dan timing per kata. Cue menyimpan speaker_N dan dapat membantu speech gating yang sudah ada; belum ada ground-truth pemetaan speaker audio ke face track. Smart editorial, semantic ranking, motion planner tidak diganti. Hermes/DeepSeek eksternal direncanakan pada patch terpisah.

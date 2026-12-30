@@ -18,6 +18,7 @@ klipin/
     demo.mp4 / demo.srt     demo original silent
   backend/
     app.py                  FastAPI, validasi upload, job executor, transkripsi, FFmpeg, ZIP
+    providers/stt.py        Deepgram/ElevenLabs batch STT, normalisasi word/cue, fallback
     intelligence.py         Ollama editorial ranking, OpenCV continuity (x/y), crop expression
     editorial.py            Smart MiniLM ONNX candidate ranker + editorial fallback
     speaker.py              VAD + Haar estimator ringan
@@ -40,7 +41,7 @@ klipin/
 
 1. Browser memuat File→Object URL; video element menjadi sumber playback.
 2. Metadata membaca durasi dan dimensi; state menyimpan rentang clip, caption, crop, motion, gambar dan gaya.
-3. ASR (opsional) menyalin video ke localhost, decode PCM mono 16 kHz via FFmpeg, membuat segments/words. SRT import menyediakan cue frasa tanpa word timing.
+3. ASR (opsional) menyalin video ke worker localhost, decode PCM mono 16 kHz untuk Whisper; cloud yang dipilih eksplisit memakai FLAC audio-only dan Deepgram/ElevenLabs. Membuat segments/words + optional speaker labels. SRT import menyediakan cue frasa tanpa word timing.
 4. Browser-only `proposeClips` memilih rentang dari transkrip berdasar batas waktu, pertanyaan, angka dan kata pembelajaran; Ollama dapat merangking kandidat, bukan membuat waktu palsu.
 5. Canvas menampilkan video, reframe, overlay B-roll, judul/brand, motion, subtitle. Track timeline berasal dari rentang sungguhan (audio indikator rentang; klik Waveform pada mode lokal untuk 160 puncak sampel audio FFmpeg).
 6. Export browser mencatat canvas captureStream dan audio sumber melalui AudioContext/MediaStreamDestination; MediaRecorder memilih MIME yang browser dukung. File tidak diposting ke Site.
@@ -48,7 +49,7 @@ klipin/
 
 ## State/contract
 
-`start`, `end`, `captions[].start/end`, `captions[].words[].start/end`, `motionCards[].start/end`, `broll[].start/end`, `cropKeyframes[].time` semuanya **detik waktu SUMBER**. Rebase ke 0 hanya di export. `aspect` 9:16/1:1/16:9. `width` artinya pendek sisi output 360/720/1080, misalnya 720→720×1280 portrait atau 1280×720 landscape. `cropX` 0 kiri, 1 kanan; `cropY` 0 atas, 1 bawah. `cropKeyframes` interpolasi linear `time,x,y`; y default .5. Scene cards: kind, secondary, metric (0–1), motif dan layout selain label/value/start/end. `broll` data JPEG/PNG yang sudah dikompres browser; draft browser metadata-only, draft server dan JSON ekspor menyertakan gambar. `captions` memuat teks dan opsional word timestamps. `theme` studio/bold/clean. State schema draft JSON = 7; v3/v4/v5/v6 tetap diterima; moments menyimpan rencana independen dan overlayTitle. Export runtime tidak tersimpan dalam draft.
+`start`, `end`, `captions[].start/end`, `captions[].words[].start/end`, `motionCards[].start/end`, `broll[].start/end`, `cropKeyframes[].time` semuanya **detik waktu SUMBER**. Rebase ke 0 hanya di export. `aspect` 9:16/1:1/16:9. `width` artinya pendek sisi output 360/720/1080, misalnya 720→720×1280 portrait atau 1280×720 landscape. `cropX` 0 kiri, 1 kanan; `cropY` 0 atas, 1 bawah. `cropKeyframes` interpolasi linear `time,x,y`; y default .5. Scene cards: kind, secondary, metric (0–1), motif dan layout selain label/value/start/end. `broll` data JPEG/PNG yang sudah dikompres browser; draft browser metadata-only, draft server dan JSON ekspor menyertakan gambar. `captions` memuat teks, opsional word timestamps dan label speaker audio. `theme` studio/bold/clean. State schema draft JSON = 7; v3/v4/v5/v6 tetap diterima; moments menyimpan rencana independen dan overlayTitle. Export runtime tidak tersimpan dalam draft.
 
 Preview / MP4 berbagi keputusan edit, tetapi typography/gradient/card shape masih berbeda (ASS dan canvas). SRT tidak berisi style atau word timing. Jangan klaim WYSIWYG pixel-identical sampai renderer disatukan atau visual regression lulus.
 
@@ -59,7 +60,7 @@ Preview / MP4 berbagi keputusan edit, tetapi typography/gradient/card shape masi
 | GET `/api/health` | ok, ffmpeg, asr_available (paket), vision_available (paket), semantic_configured (env), embedding_supported, speaker_estimation, mode, version, limits |
 | POST `/api/upload` | multipart `file`; metadata id,name,duration,width,height,has_audio,url,size_bytes |
 | GET `/api/media/{id}` | media lokal, HTTP range |
-| POST `/api/transcribe/{id}` | `{language,model}`; job result segments dan words |
+| POST `/api/transcribe/{id}` | `{language,model}`; job result segments dan words; v0.7.1 provider/providerFallback |
 | GET `/api/waveform/{id}` | `has_audio`, `peaks` 160 sampel amplitudo asli FFmpeg |
 | POST `/api/rank` | `{candidates:[id,start,end,title,text]}` maks 20; job result clips dengan score editorial |
 | POST `/api/auto/{id}` | AutoRequest; job result clips/captions/transcript_method/clipping_method/warnings/export; lihat AUTO-PIPELINE.md |
@@ -91,7 +92,7 @@ Whisper faster-whisper CPU int8, VAD, word timing; bobot download saat eksplisit
 
 ## Pilihan desain
 
-Tanpa Node build step supaya mudah dipakai di laptop dan statically hostable. Python worker dipisah karena FFmpeg/ASR butuh proses yang lebih berat daripada web Worker hosting. Backend rentang dan file diperiksa oleh Pydantic/FFprobe. Mode pribadi tanpa akun/auth/billing. Guard lokal bukan autentikasi; jangan expose server ke jaringan. Model provider dapat diganti melalui interface hanya setelah kebutuhan biaya/pemrosesan diuji.
+Tanpa Node build step supaya mudah dipakai di laptop dan statically hostable. Python worker dipisah karena FFmpeg/ASR butuh proses yang lebih berat daripada web Worker hosting. Backend rentang dan file diperiksa oleh Pydantic/FFprobe. Mode pribadi tanpa akun/auth/billing. Guard lokal bukan autentikasi; jangan expose server ke jaringan. v0.7.1 menyediakan adapter cloud STT, tidak mengubah ranking LLM. Hermes, VPS dan direct external LLM masih rencana.
 
 ## Contract tambahan 0.5
 
@@ -110,3 +111,9 @@ RankingMode, framingMode dan graphicsMode di AutoRequest; MotionCard.layout opti
 - `RenderRequest.renderProfile=fast|balanced|quality`, `captionPosition=standard|safe`, `clipName` opsional. `AutoRequest` menerima profile, position, deliveryPackage. `BatchRequest.deliveryPackage` default false untuk API lama, UI true.
 - MP4/ZIP + SRT/TXT/manifest; metadata caption berupa kutipan cue, bukan teks baru. Schema draft 7 membaca 3–6. Preset browser meliputi profile, caption position, delivery.
 - `backend/library.py`: daftar managed files, source guard, disk usage, salinan pilihan; eksternal tidak dibersihkan. `backend/privacy.py`: HF dan ONNX optional telemetry off. Native AI/model loading cooperative cancel; FFmpeg registered/kill.
+
+## Contract v0.7.1
+- `TranscribeRequest` + `AutoRequest`: provider=local|deepgram|elevenlabs (default local untuk legacy), providerFallback=false (explicit alternate cloud, kedua key wajib). Auto transcriptMode=fresh memproses ulang walau sudah ada subtitle.
+- `Word.speaker` dan `Caption.speaker` opsional (speaker_N); ASR cloud result punya speaker_segments dan attempts; Auto result stt metadata + transcript_method actual. ID audio tidak sama dengan ID visual. Health status configured saja.
+- Fixed HTTPS endpoints, audio-only FLAC, response limit dan sanitized errors; no same-provider retry, no fallback to cloud from local, explicit cloud failover. Keys env server, no secrets in journals/front end. Privacy/timeout/cost/cancel: AI-PROVIDERS.md.
+- ASR checkpoint reuse menghindari pemanggilan lagi setelah commit; crash sebelum commit bisa menagih jika retry. UI browser-only tetap jalan tanpa cloud. Render, draft schema7, local worker dan guard tidak berubah.

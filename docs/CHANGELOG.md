@@ -2,6 +2,13 @@
 
 Versi menggunakan versi produk, bukan versi deployment. Tulis entri baru paling atas pada tiap sesi.
 
+## 0.7.1 — 30 Desember 2026 — External STT & provider foundation
+- Deepgram Nova-3 dan ElevenLabs Scribe v3: fixed HTTPS batch API, FLAC mono 16kHz audio-only, word timestamps, speaker labels, normalisasi cue/validation.
+- Provider selector dan status configured pada Subtitle dan Auto clipping, fresh transcription, explicit cloud fallback satu kali, tanpa same-provider retry. Whisper/SRT/legacy request tetap bekerja. No key input frontend; environment-only.
+- Durable ASR checkpoint berisi provider aktual, attempts dan metadata, replay tanpa call baru setelah commit. Temp audio cleanup, sanitized errors dan bounded response. Fallback sinyal terpisah; UI default off.
+- 41 Python tests lulus (10 baru), JS regresi/DOM control checks lulus. Actual FFmpeg/ZIP + mocked HTTP, tidak ada live provider calls/kredensial pengguna. Browser visual dan model accuracy belum diuji.
+- Update AI-PROVIDERS, ARCHITECTURE, AUTO-PIPELINE, QA, HANDOFF, CURRENT-STATE, roadmap; portable preview rebuild. Selanjutnya Hermes/DeepSeek (v0.7.2), tidak ada SaaS/auth/public deployment.
+
 ## Repo GitHub-ready — baseline v0.7.0
 
 - Persiapan repositori Git lokal (main, commit baseline, tag v0.7.0), konfigurasi line ending, .gitignore untuk data/media/model pribadi dan docs/GITHUB.md. Tidak ada perubahan engine, versi aplikasi tetap v0.7.0.

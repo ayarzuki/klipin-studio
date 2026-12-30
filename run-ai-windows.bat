@@ -26,7 +26,7 @@ if errorlevel 1 goto fail
 if errorlevel 1 goto fail
 echo.
 echo Klipin Studio v0.6 - Auto clipping dengan AI dan face tracking.
-echo Model Whisper, embedding dan landmarks diunduh saat fitur pertama dipakai. Video tetap di PC.
+echo Model Whisper, embedding dan landmarks diunduh saat fitur pertama dipakai. Opsi Deepgram/ElevenLabs mengirim audio saja jika dipilih.
 echo Jangan tutup terminal ini selama proses. Ctrl+C untuk berhenti.
 ".venv\Scripts\python.exe" -m backend.launcher
 if errorlevel 1 goto fail

@@ -1,4 +1,4 @@
-# Klipin Studio 0.7.0
+# Klipin Studio 0.7.1
 
 Studio clipping **pribadi dan lokal, tanpa autentikasi, login, kredit, subscription atau billing**, untuk podcast, wawancara, edukasi, dan konten kreator. Produk independen dari Lolosin dan api-indo; nama **Klipin** masih nama kerja.
 
@@ -6,11 +6,11 @@ Studio clipping **pribadi dan lokal, tanpa autentikasi, login, kredit, subscript
 
 ## Repo GitHub
 
-Paket GitHub-ready memiliki branch main, commit baseline dan tag v0.7.0. Lihat [docs/GITHUB.md](docs/GITHUB.md) untuk ekstraksi ke Windows, remote, push, dan perlindungan data pribadi.
+Repository resmi private: [ayarzuki/klipin-studio](https://github.com/ayarzuki/klipin-studio). Gunakan branch main; lihat [docs/GITHUB.md](docs/GITHUB.md).
 
 ## Coba tanpa instalasi (mode browser)
 
-Buka `Klipin-Studio-Preview-v0.7.0.html` dari paket rilis di Chrome/Edge desktop. Editor dan demo sudah disatukan dalam satu file HTML; impor lokal, crop, SRT, motion, export browser tersedia. Fitur mesin lokal hanya aktif ketika server dijalankan dari alamat localhost.
+Buka `Klipin-Studio-Preview-v0.7.1.html` dari paket rilis di Chrome/Edge desktop. Editor dan demo sudah disatukan dalam satu file HTML; impor lokal, crop, SRT, motion, export browser tersedia. Fitur mesin lokal hanya aktif ketika server dijalankan dari alamat localhost.
 
 ## Jalankan di Windows 11 / Lenovo
 
@@ -30,11 +30,14 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
 ```
 
-Jika memiliki folder model CTranslate2 yang sah dan berisi `model.bin`, gunakan ` $env:KLIPIN_WHISPER_MODEL_DIR = 'C:\models\faster-whisper-tiny' ` sebelum menjalankan server. Pemilihan Tiny/Base/Small di UI diabaikan apabila override folder tersebut diaktifkan. Tidak perlu memasukkan API key. Jangan memasukkan file model atau video pribadi ke Git.
+Jika memiliki folder model CTranslate2 yang sah dan berisi `model.bin`, gunakan ` $env:KLIPIN_WHISPER_MODEL_DIR = 'C:\models\faster-whisper-tiny' ` sebelum menjalankan server. Pemilihan Tiny/Base/Small di UI diabaikan apabila override folder tersebut diaktifkan. Whisper lokal tidak perlu API key. Jangan memasukkan file model atau video pribadi ke Git.
+
+## External STT (v0.7.1)
+Deepgram Nova-3 dan ElevenLabs Scribe v3 tersedia di dialog Subtitle dan Auto clipping. Instal requirements.txt; set DEEPGRAM_API_KEY, ELEVENLABS_API_KEY, KLIPIN_STT_PRIMARY=deepgram di environment server lalu restart. Pilih provider, bahasa, opsional fallback cloud; audio saja dikirim jika dipilih, bukan video. API request lama tetap local. Fallback cloud dapat menambah biaya, berbeda dari signal fallback. API key configured bukan health check live. Word timing dan anonymous audio speaker labels disimpan di checkpoint. Lihat [AI-PROVIDERS.md](docs/AI-PROVIDERS.md) untuk setup Windows/Linux, privacy, error/fallback dan live QA. Tidak ada panggilan nyata dalam QA mock.
 
 ## Smart engine dan active speaker (v0.6)
 
-Mode Smart default memakai embedding multilingual MiniLM ONNX lokal. Bobot pertama sekitar 127 MB selain Whisper. Tidak perlu API key, tidak mengirim video/transkrip ke layanan model. Gunakan mode Editorial bila ingin tanpa model embedding; jika bobot gagal, fallback dengan warning. Override offline: `$env:KLIPIN_SEMANTIC_MODEL_DIR = 'C:\models\minilm-multilingual'` (snapshot resmi berisi tokenizer dan ONNX sesuai platform). Framing Neural landmark memakai MediaPipe Face Landmarker resmi (unduhan awal 3,7 MB), geometri bibir temporal, blendshapes dan VAD; mode Mouth motion ringan memanfaatkan Haar, mode Face kontinuitas. Ini estimasi, bukan model AV diarization. Fokus topik opsional menambah relevansi embedding atau lexical. Motion Cinematic memiliki animasi bertahap, ring persentase, perbandingan dan ilustrasi topik original; Editorial dan Overlay tetap ada. Lihat docs/PERSONAL-WORKFLOW.md. Lihat [SMART-ENGINE.md](docs/SMART-ENGINE.md) dan [QA-REPORT.md](docs/QA-REPORT.md).
+Mode Smart default memakai embedding multilingual MiniLM ONNX lokal. Bobot pertama sekitar 127 MB selain Whisper. Mode Smart/Whisper lokal tidak membutuhkan API key dan tidak mengirim transkrip ke LLM. External STT adalah opsi eksplisit. Gunakan mode Editorial bila ingin tanpa model embedding; jika bobot gagal, fallback dengan warning. Override offline: `$env:KLIPIN_SEMANTIC_MODEL_DIR = 'C:\models\minilm-multilingual'` (snapshot resmi berisi tokenizer dan ONNX sesuai platform). Framing Neural landmark memakai MediaPipe Face Landmarker resmi (unduhan awal 3,7 MB), geometri bibir temporal, blendshapes dan VAD; mode Mouth motion ringan memanfaatkan Haar, mode Face kontinuitas. Ini estimasi, bukan model AV diarization. Fokus topik opsional menambah relevansi embedding atau lexical. Motion Cinematic memiliki animasi bertahap, ring persentase, perbandingan dan ilustrasi topik original; Editorial dan Overlay tetap ada. Lihat docs/PERSONAL-WORKFLOW.md. Lihat [SMART-ENGINE.md](docs/SMART-ENGINE.md) dan [QA-REPORT.md](docs/QA-REPORT.md).
 
 ### Mode laptop ringan
 
@@ -55,7 +58,7 @@ $env:KLIPIN_OLLAMA_MODEL = 'qwen3:4b'
 .\.venv\Scripts\python.exe -m uvicorn backend.app:app --host 127.0.0.1 --port 8765
 ```
 
-`Auto clipping` menyiapkan transkrip Whisper/SRT, memilih momen pada batas cue, melacak wajah, membuat motion graphics dan secara opsional merender semua MP4 ke ZIP. Default Smart memakai embedding konteks multilingual; Ollama hanya jika dipilih dan dikonfigurasi. Editorial tanpa bobot memakai aturan berbasis teks asli. Bukan prediksi viral. Jika transkrip gagal, opsi fallback sinyal audio / interval jelas berlabel, tanpa caption palsu atau grafis semantik. Baca [docs/AUTO-PIPELINE.md](docs/AUTO-PIPELINE.md). Tidak ada panggilan cloud LLM atau biaya token default.
+`Auto clipping` menyiapkan transkrip Deepgram/ElevenLabs/Whisper/SRT, memilih momen pada batas cue, melacak wajah, membuat motion graphics dan secara opsional merender semua MP4 ke ZIP. Default Smart memakai embedding konteks multilingual; Ollama hanya jika dipilih dan dikonfigurasi. Editorial tanpa bobot memakai aturan berbasis teks asli. Bukan prediksi viral. Jika transkrip gagal, opsi fallback sinyal audio / interval jelas berlabel, tanpa caption palsu atau grafis semantik. Baca [docs/AUTO-PIPELINE.md](docs/AUTO-PIPELINE.md). Tidak ada panggilan cloud LLM atau biaya token default.
 
 ## Linux/macOS
 
@@ -70,7 +73,7 @@ Pasang Python dan FFmpeg; jalankan `bash run.sh`. Untuk fitur AI/vision: `.venv/
 | B-roll gambar pengguna | Ya | Ya |
 | Animasi kata | Jika tersedia word timestamps | Jika tersedia word timestamps |
 | Saran klip | Aturan transkrip | Smart embedding + aturan; Ollama opsional |
-| ASR Bahasa Indonesia | Impor SRT | faster-whisper (Tiny/Base diuji) |
+| ASR Bahasa Indonesia | Impor SRT | Deepgram Nova-3 / ElevenLabs Scribe v3 (mock QA), faster-whisper (Tiny/Base historis) |
 | Auto clipping lengkap | Tidak (editor offline) | Ya: transkrip → cut → framing → motion → ZIP MP4 |
 | Face-based reframe | Manual X/Y + keyframes | Neural landmark + VAD; mode ringan/face, fallback |
 | Preset pribadi | Browser lokal | Browser lokal |
@@ -93,14 +96,14 @@ Batas render: 180 detik/klip, 2 jam/sumber, 1 GB unggahan lokal (dapat dikonfigu
 
 ### Penyimpanan dan upgrade
 
-Mode browser memakai file lokal; server loopback menyalin sumber ketika AI/render atau simpan draft lokal. Default v0.7 persisten: Windows `%LOCALAPPDATA%\KlipinStudio`, Linux `$XDG_DATA_HOME/klipin-studio` atau `~/.local/share/klipin-studio`, macOS `~/Library/Application Support/KlipinStudio`. Override `KLIPIN_DATA_DIR` menunjuk folder yang diinginkan (backup dahulu). Versi lama memakai direktori sementara `klipin-studio-data`; **tidak dipindah atau dihapus otomatis**. Salin folder lama secara manual atau set override, setelah menghentikan versi lama; file sumber lama dapat terlihat, hasil legacy tanpa jurnal tidak terindeks otomatis. Gunakan hanya satu proses/worker, jangan expose ke LAN/internet karena sengaja tanpa autentikasi. Model download resmi pada pemakaian pertama; telemetri Hugging Face/ONNX opsional dinonaktifkan dalam backend, namun kontrol egress QA menemukan upaya telemetri dependensi sehingga jangan menganggap semua library bebas telemetri. Untuk privasi ketat, unduh bobot resmi dan jalankan tanpa jaringan. Lihat QA-REPORT. Aplikasi tidak sengaja mengirim transkrip/video ke layanan remote; Ollama opsional hanya localhost. Backup data secara berkala; batch menyimpan MP4 internal dan ZIP sehingga perlu ruang ekstra.
+Mode browser memakai file lokal; server loopback menyalin sumber ketika AI/render atau simpan draft lokal. Default v0.7 persisten: Windows `%LOCALAPPDATA%\KlipinStudio`, Linux `$XDG_DATA_HOME/klipin-studio` atau `~/.local/share/klipin-studio`, macOS `~/Library/Application Support/KlipinStudio`. Override `KLIPIN_DATA_DIR` menunjuk folder yang diinginkan (backup dahulu). Versi lama memakai direktori sementara `klipin-studio-data`; **tidak dipindah atau dihapus otomatis**. Salin folder lama secara manual atau set override, setelah menghentikan versi lama; file sumber lama dapat terlihat, hasil legacy tanpa jurnal tidak terindeks otomatis. Gunakan hanya satu proses/worker, jangan expose ke LAN/internet karena sengaja tanpa autentikasi. Model download resmi pada pemakaian pertama; telemetri Hugging Face/ONNX opsional dinonaktifkan dalam backend, namun kontrol egress QA menemukan upaya telemetri dependensi sehingga jangan menganggap semua library bebas telemetri. Untuk privasi ketat, unduh bobot resmi dan jalankan tanpa jaringan. Lihat QA-REPORT. Jika memilih Deepgram/ElevenLabs, FLAC audio dikirim ke provider sesuai kebijakan privasi dan kuota mereka; video penuh dan transkrip tidak dikirim ke LLM dalam v0.7.1. SRT/Whisper tidak mengirim audio ke cloud; Ollama opsional hanya localhost. Backup data secara berkala; batch menyimpan MP4 internal dan ZIP sehingga perlu ruang ekstra.
 
 ## Verifikasi
 
 ```bash
-node tests/engine_test.mjs
+npm test
 python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -p '*_test.py' -v
 ```
 
-Lihat [docs/QA-REPORT.md](docs/QA-REPORT.md) untuk hasil v0.7 dan [arsip v0.6](docs/QA-REPORT-v0.6.md). Raw podcast anotasi, Windows fisik, GPU, Ollama hidup dan parity piksel lengkap belum tervalidasi. Ini checkpoint lokal pribadi, bukan deployment publik. Tidak ada target v0.8 hingga v1.0.
+Lihat [docs/QA-REPORT.md](docs/QA-REPORT.md) untuk hasil v0.7.1 dan [arsip v0.6](docs/QA-REPORT-v0.6.md). Raw podcast anotasi, Windows fisik, GPU, Ollama hidup dan parity piksel lengkap belum tervalidasi. Ini checkpoint lokal pribadi, bukan deployment publik. Tidak ada target v0.8 hingga v1.0.

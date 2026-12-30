@@ -1,9 +1,8 @@
 """Local-only API for Klipin Studio.
 
 Run with ``python -m uvicorn backend.app:app --host 127.0.0.1 --port 8765``.
-All media processing uses uploaded files. No URLs, music, or stock assets are
-downloaded. Installing faster-whisper is optional; its model is downloaded only
-after an explicit transcription request.
+Media processing uses uploaded files. Audio-only cloud STT is explicitly opt-in;
+local Whisper and SRT remain available. No remote video URLs are fetched by the worker.
 """
 from __future__ import annotations
 
@@ -31,7 +30,9 @@ import subprocess
 import tempfile
 import threading
 import time
-from .jobs import JobManager, atomic_json, read_json, ID, ACTIVE, RECOVERABLE
+from .jobs import JobManager, atomic_json, read_json, ID, ACTIVE, RECOVERABLE, capture
+from .providers import (CLOUD_PROVIDERS, STTError, configured_provider, default_provider,
+                        other_provider, transcribe_external)
 from .library import PersonalLibrary, clip_delivery, make_srt
 import sys
 from functools import lru_cache
@@ -59,6 +60,7 @@ class Word(BaseModel):
     start: float = Field(ge=0)
     end: float = Field(gt=0)
     word: str = Field(max_length=100)
+    speaker: str | None = Field(default=None, pattern=r"^speaker_[0-9]{1,4}$")
 
 
 class Caption(BaseModel):
@@ -66,6 +68,7 @@ class Caption(BaseModel):
     start: float = Field(ge=0)
     end: float = Field(gt=0)
     text: str = Field(max_length=1000)
+    speaker: str | None = Field(default=None, pattern=r"^speaker_[0-9]{1,4}$")
     words: list[Word] = Field(default_factory=list, max_length=200)
 
     @model_validator(mode="after")
@@ -181,6 +184,14 @@ class TranscribeRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
     language: str = Field(default="id", pattern=r"^(auto|[a-z]{2,3})$")
     model: Literal["tiny", "base", "small"] = "base"
+    provider: Literal["local", "deepgram", "elevenlabs"] = "local"
+    providerFallback: bool = False
+
+    @model_validator(mode="after")
+    def valid_provider_fallback(self):
+        if self.provider == "local" and self.providerFallback:
+            raise ValueError("Fallback cloud hanya berlaku untuk Deepgram atau ElevenLabs.")
+        return self
 
 
 class AutoRequest(TranscribeRequest):
@@ -192,7 +203,7 @@ class AutoRequest(TranscribeRequest):
     theme: Literal["studio", "bold", "clean"] = "studio"
     width: Literal[360, 720, 1080] = 720
     captions: list[Caption] = Field(default_factory=list, max_length=5000)
-    transcriptMode: Literal["auto", "provided", "audio"] = "auto"
+    transcriptMode: Literal["auto", "provided", "audio", "fresh"] = "auto"
     allowFallback: bool = True
     render: bool = True
     faceTracking: bool = True
@@ -395,13 +406,13 @@ def default_runtime():
     return Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local" / "share"))) / "klipin-studio"
 
 
-def create_app(data_dir: Path | None = None) -> FastAPI:
+def create_app(data_dir: Path | None = None, *, stt_transport=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app):
         yield
         manager.shutdown()
 
-    app = FastAPI(title="Klipin Local Worker", version="0.7.0", docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
+    app = FastAPI(title="Klipin Local Worker", version="0.7.1", docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
     runtime = Path(data_dir or os.environ.get("KLIPIN_DATA_DIR") or default_runtime()).resolve()
     media_dir, export_dir, work_dir = [runtime / name for name in ("media", "exports", "jobs")]
@@ -448,11 +459,27 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             if media_id: get_media(media_id)
             return manager.submit(kind, media_id, settings.model_dump(), label)
 
+    def stt_status():
+        return {"local": {"configured": importlib.util.find_spec("faster_whisper") is not None, "model": "Whisper CPU", "cloud": False},
+                "deepgram": {"configured": configured_provider("deepgram"), "model": "nova-3", "cloud": True},
+                "elevenlabs": {"configured": configured_provider("elevenlabs"), "model": "scribe_v3", "cloud": True}}
+
+    def validate_external(settings):
+        if settings.provider not in CLOUD_PROVIDERS:
+            return
+        if not configured_provider(settings.provider):
+            raise HTTPException(503, f"Provider {settings.provider} belum dikonfigurasi di environment server.")
+        if settings.providerFallback and not configured_provider(other_provider(settings.provider)):
+            raise HTTPException(503, "Provider cadangan belum dikonfigurasi. Nonaktifkan fallback atau siapkan API key cadangan.")
+
     @app.get("/api/health")
     def health():
+        providers = stt_status()
         return {"ok": True, "ffmpeg": bool(shutil.which("ffmpeg") and shutil.which("ffprobe")),
-                "asr_available": importlib.util.find_spec("faster_whisper") is not None,
-                "mode": "local", "version": "0.7.0", "auto_pipeline": True, "embedding_supported": embedding_supported(), "speaker_estimation": True, "landmark_available": landmark_supported(), "personal_local": True, "vision_available": importlib.util.find_spec("cv2") is not None, "semantic_configured": bool(configured_model()), "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
+                "asr_available": providers["local"]["configured"],
+                "stt_available": any(p["configured"] for p in providers.values()),
+                "stt_providers": providers, "stt_default_provider": default_provider(),
+                "mode": "local", "version": "0.7.1", "auto_pipeline": True, "embedding_supported": embedding_supported(), "speaker_estimation": True, "landmark_available": landmark_supported(), "personal_local": True, "vision_available": importlib.util.find_spec("cv2") is not None, "semantic_configured": bool(configured_model()), "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
                 "max_clip_seconds": MAX_CLIP_SECONDS}
 
     @app.post("/api/upload")
@@ -532,7 +559,39 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             update_job(job_id, progress=round(p*progress_span/100), message=message)
         cached = manager.load_checkpoint(job_id, "asr")
         if cached is not None:
+            if settings.provider in CLOUD_PROVIDERS:
+                (manager.folder(job_id) / "asr-audio.partial.flac").unlink(missing_ok=True)
             return cached
+        if settings.provider in CLOUD_PROVIDERS:
+            # Resolve keys only at runtime; the durable request contains provider
+            # choices, never credentials. No implicit cloud requests from old jobs.
+            validate_external(settings)
+            report(4, "Mengekstrak audio FLAC mono 16 kHz; video tidak dikirim ke STT")
+            audio = manager.folder(job_id) / "asr-audio.partial.flac"
+            try:
+                audio.unlink(missing_ok=True)
+                # Preserve initial audio offset relative to source timeline; cap output
+                # at probed duration. Temporary disk file, not entire video in memory.
+                capture(["ffmpeg", "-v", "error", "-nostdin", "-y",
+                         "-protocol_whitelist", "file,pipe", "-i", str(path),
+                         "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000",
+                         "-af", "aresample=async=1:first_pts=0", "-t", str(metadata["duration"]),
+                         "-c:a", "flac", "-compression_level", "3", str(audio)], timeout=600,
+                        stderr=subprocess.DEVNULL)
+                manager.check(job_id)
+                if not audio.is_file() or audio.stat().st_size < 100:
+                    raise RuntimeError("Audio sumber kosong.")
+                result = transcribe_external(settings.provider, settings.providerFallback, audio,
+                                            metadata["duration"], settings.language,
+                                            lambda: manager.check(job_id), report, stt_transport)
+                # Validate the shared caption schema before committing the paid result.
+                result["segments"] = [Caption.model_validate(c).model_dump() for c in result["segments"]]
+                manager.checkpoint(job_id, "asr", result)
+                return result
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                raise RuntimeError("Ekstraksi audio untuk STT eksternal gagal.") from None
+            finally:
+                audio.unlink(missing_ok=True)
         report(4, f"Menyiapkan model {settings.model}; penggunaan pertama mengunduh model")
         try:
             model = load_whisper(settings.model)
@@ -582,7 +641,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         path, metadata = get_media(media_id)
         if not metadata["has_audio"]:
             raise HTTPException(400, "Video ini tidak memiliki track audio.")
-        if importlib.util.find_spec("faster_whisper") is None:
+        validate_external(settings)
+        if settings.provider == "local" and importlib.util.find_spec("faster_whisper") is None:
             raise HTTPException(503, "AI lokal belum terpasang. Jalankan .venv\\Scripts\\python -m pip install -r requirements-ai.txt (Windows), lalu buka ulang Klipin. Anda tetap dapat mengimpor SRT.")
         return {"job_id": submit_job("transcribe", media_id, settings, metadata["name"])}
 
@@ -789,32 +849,40 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             raise HTTPException(400, 'Impor SRT atau transkrip terlebih dahulu.')
         if settings.captions and any(c.end>metadata['duration']+.05 for c in settings.captions):
             raise HTTPException(400, 'Timestamp transkrip melewati durasi video.')
+        if settings.transcriptMode == "fresh" and not metadata["has_audio"]:
+            raise HTTPException(400, "Video ini tidak memiliki track audio.")
+        if (settings.transcriptMode == "fresh" or (settings.transcriptMode == "auto" and not settings.captions)) and metadata["has_audio"]:
+            validate_external(settings)
         return {'job_id':submit_job("auto",media_id,settings,metadata["name"])}
 
     def auto_task(job_id,path,metadata,settings):
-        warnings=[]; cues=[]; transcript_method='none'
+        warnings=[]; cues=[]; transcript_method='none'; stt_info=None
         duration=metadata['duration']
         saved=manager.load_checkpoint(job_id,"transcript")
         if saved is not None:
             cues,transcript_method,warnings=saved["cues"],saved["method"],saved["warnings"]
+            stt_info=saved.get("stt")
         else:
-            if settings.transcriptMode!='audio' and settings.captions:
+            if settings.transcriptMode in ('auto','provided') and settings.captions:
                 cues=[c.model_dump() for c in settings.captions]
                 transcript_method='provided'
-            elif settings.transcriptMode=='auto' and metadata['has_audio']:
-                if importlib.util.find_spec('faster_whisper') is not None:
+            elif settings.transcriptMode in ('auto','fresh') and metadata['has_audio']:
+                if settings.provider in CLOUD_PROVIDERS or importlib.util.find_spec('faster_whisper') is not None:
                     try:
                         result=transcribe_task(job_id,path,metadata,settings,progress_span=32)
                         cues=[c.model_dump() for c in (Caption.model_validate(x) for x in result['segments'] if x['end']>x['start'] and x['text'].strip())]
                         cues=[c for c in cues if c['start']<duration and c['end']<=duration+.05]
-                        if cues: transcript_method='faster-whisper'
-                        else: warnings.append('Whisper tidak menemukan ucapan yang dapat ditranskripsikan.')
+                        stt_info={k:v for k,v in result.items() if k != "segments"}
+                        warnings.extend(result.get("warnings", []))
+                        if cues: transcript_method=result.get("engine", "faster-whisper")
+                        else: warnings.append(f'{result.get("engine","Whisper")} tidak menemukan ucapan yang dapat ditranskripsikan.')
                     except Exception as exc:
-                        warnings.append(str(exc)[:220] or 'Whisper gagal.')
+                        # Known errors contain only sanitized provider messages.
+                        warnings.append(str(exc)[:220] if isinstance(exc, (STTError, RuntimeError, HTTPException)) else 'Transkripsi gagal.')
                 else: warnings.append('Paket Whisper belum terpasang.')
             if not cues and settings.transcriptMode!='audio' and not settings.allowFallback:
-                raise RuntimeError('Transkripsi tidak tersedia. '+(' '.join(warnings)+' ' if warnings else '')+'Impor SRT, siapkan model Whisper, atau izinkan fallback tanpa transkrip.')
-            manager.checkpoint(job_id,"transcript",{"cues":cues,"method":transcript_method,"warnings":warnings})
+                raise RuntimeError('Transkripsi tidak tersedia. '+(' '.join(warnings)+' ' if warnings else '')+'Impor SRT, siapkan provider transkripsi, atau izinkan fallback tanpa transkrip.')
+            manager.checkpoint(job_id,"transcript",{"cues":cues,"method":transcript_method,"warnings":warnings,"stt":stt_info})
         update_job(job_id,progress=34,message='Memilih batas dan momen klip')
         saved=manager.load_checkpoint(job_id,"candidates")
         if saved is not None:
@@ -875,7 +943,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         export=None
         if settings.render:
             export=batch_task(job_id,path,metadata,render_requests,base=68,span=30,delivery=settings.deliveryPackage)
-        return {'clips':clips,'captions':cues,'transcript_method':transcript_method,'clipping_method':clips[0]['method'] if clips else 'none','warnings':list(dict.fromkeys(warnings)),'export':export}
+        return {'clips':clips,'captions':cues,'transcript_method':transcript_method,'stt':stt_info,'clipping_method':clips[0]['method'] if clips else 'none','warnings':list(dict.fromkeys(warnings)),'export':export}
 
     def dispatch(job_id, request):
         kind=request["kind"]; values=request["settings"]

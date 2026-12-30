@@ -1,14 +1,15 @@
-# Kondisi terakhir — v0.7.0 (27 Desember 2026)
+# Kondisi terakhir — v0.7.1 (30 Desember 2026)
 
-Source checkpoint dari ZIP v0.6 yang tersimpan, bukan rekonstruksi. Produk lokal pribadi. Scope akhir: **v0.7**, tanpa rencana v0.8–v1.0 dan tanpa autentikasi.
+Baseline v0.7.0 private main commit 621d2d7, tree lokal identik. Scope Aulya: personal clipper, patch v0.7.x sesuai kebutuhan. Tidak ada signup/login aplikasi, billing, multi-tenant, v0.8–v1.0 maupun deployment publik.
 
 ## Implemented
-- v0.6 pipeline Whisper/Smart multilingual dan fokus, active speaker estimasi neural landmark + VAD, fallback Haar/audio, Cinematic/Editorial/Overlay, subtitle kinetik, crop X/Y dan keyframes. Tidak mengklaim prediksi viral/diarization ground truth.
-- v0.7 journal request/record/result, status interrupted, checkpoint ASR/transcript/ranking/framing dan MP4 per klip. Cancel FFmpeg; retry/resume di Antrean. Output atomic/partial tersembunyi.
-- Pustaka sumber/draft/hasil, folder ekspor, cleanup terkonfirmasi, storage stats, reopen source dan draft lengkap. Batch delivery MP4/SRT/TXT/manifest dan per-clip MP4. Draft schema7 membaca 3–6. CPU render profiles, subtitle safe area, guide/preset.
-- Default runtime persisten OS, override KLIPIN_DATA_DIR, tidak migrasi temp lama otomatis. No public network bind/auth.
+- v0.7.1 Deepgram Nova-3 + ElevenLabs Scribe v3 batch STT, audio-only FLAC 16kHz, word timestamps, normalized speaker labels, configurable default dan UI provider/fallback. Explicit fresh mode. Legacy local Whisper tetap default request; no implicit cloud. Env-only keys, health configured, sanitized errors, max bounds.
+- Provider fallback satu kali opt-in, no same-provider retries. ASR checkpoint reuse. Cloud timeout/cancel kooperatif; bila request diterima sebelum checkpoint, tagihan mungkin terjadi. Lihat AI-PROVIDERS.md.
+- v0.6 pipeline Whisper/Smart multilingual dan fokus, active speaker estimasi landmark + VAD/Haar/audio, Cinematic/Editorial/Overlay, subtitle kinetik dan crop X/Y.
+- v0.7 durable jobs, Pustaka, file stat/cleanup, resume/cancel, MP4/ZIP/SRT/TXT/manifest, CPU render profiles, safe area, draft schema7. Single instance + loopback/Host/Origin guard.
 
-## Verifikasi dan batas
-Lihat QA-REPORT.md. Regresi dan pengujian v0.7 menggunakan FFmpeg nyata dan real server kill; browser UI demo berhasil. Uji neural aktual v0.7 tidak selesai karena blokir upaya telemetry eksternal; QA v0.6 ada di arsip dan bukan bukti v0.7. QA raw podcast anotasi, Windows fisik, GPU, Ollama, exact Canvas/ASS parity, disk penuh/power loss belum tervalidasi. Model baru tidak direkonstruksi dari referensi. ZIP dan MP4 internal membutuhkan ruang ganda; cleanup manual. Satu instance server per runtime; model native cancellation cooperatively.
+## Verified / batas
+41 Python tests (31 baseline + 10 STT) lulus, 26 JS engine + UI logic DOM double. Actual FFmpeg MP4/ZIP dan mocked provider requests; live Deepgram/ElevenLabs, WER/diarization raw podcast, browser visual terbaru (Chromium binary tidak tersedia), Windows fisik, VPS, GPU, exact Canvas/ASS parity, disk penuh belum diuji. Tidak memetakan speaker audio ke identitas/wajah.
 
-Source utama: backend/app.py, jobs.py, library.py, privacy.py, editorial.py, speaker.py, landmarks.py, automation.py, dist/app.js, engine.js, index.html, styles.css; tests/workflow_test.py, scripts/qa_auto.py. Simpan ZIP rilis dan doc sebagai checkpoint durabel; jangan mengandalkan workspace.
+## Next
+v0.7.2 Hermes Agent sebagai editorial orchestrator, OpenCode Go (DeepSeek V4.1 Flash) + Vercel Token Pass (AI Gateway), schema/tool allowlist/cost guard; belum diimplementasikan. Jangan beri agent shell/autonomous access ke secrets/files. VPS GreenCloud shared CPU punya batas penggunaan; perlu konfirmasi provider sebelum deploy. v0.7.3–.5 sesuai ROADMAP. GitHub private main source of truth; backup source ZIP, jangan commit audio/transkrip/runtime/model/key.

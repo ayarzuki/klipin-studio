@@ -4,3 +4,5 @@ python-multipart>=0.0.20,<1
 pydantic>=2.10,<3
 
 Pillow>=10,<13
+
+httpx[socks]>=0.27,<1

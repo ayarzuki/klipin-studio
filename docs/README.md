@@ -14,6 +14,8 @@ Folder ini adalah memori teknis proyek. Dibaca oleh manusia maupun model AI sebe
 | [AUTO-PIPELINE.md](AUTO-PIPELINE.md) | Alur otomatis, contract API/scene, fallback, reproduksi model |
 | [SMART-ENGINE.md](SMART-ENGINE.md) | Model embedding, AV speaker, motion editorial, contract dan batas |
 | [PERSONAL-WORKFLOW.md](PERSONAL-WORKFLOW.md) | Antrean, pustaka, ekspor dan langkah pemakaian pribadi |
+| [AI-PROVIDERS.md](AI-PROVIDERS.md) | Setup Deepgram/ElevenLabs, contract, fallback, privacy dan live QA |
+| [QA-REPORT-v0.7.md](QA-REPORT-v0.7.md) | Arsip QA baseline v0.7.0 |
 | [QA-REPORT.md](QA-REPORT.md) | Bukti hasil uji terbaru, kondisi environment dan keterbatasan |
 | [QA-REPORT-v0.6.md](QA-REPORT-v0.6.md) | Arsip QA 0.6 |
 | [QA-REPORT-v0.5.md](QA-REPORT-v0.5.md) | Arsip QA 0.5 |

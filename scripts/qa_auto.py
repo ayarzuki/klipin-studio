@@ -1,8 +1,9 @@
 """Run a real private end-to-end QA against an explicitly supplied local video.
 
-Install requirements-ai, -vision and -dev first. Models download from the official
+Install requirements-dev and optional AI/vision dependencies for selected modes. Models download from the official
 repository on first run unless already cached or KLIPIN_WHISPER_MODEL_DIR is set.
-No transcript or media is printed; runtime gets removed after the check.
+No transcript or media is printed; runtime gets removed after the check. Cloud STT
+requires explicit --provider and a real API key and may incur charges.
 """
 import argparse
 import json
@@ -18,6 +19,9 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('video',type=Path)
     parser.add_argument('--model',default='base',choices=['tiny','base','small'])
+    parser.add_argument('--provider',choices=['local','deepgram','elevenlabs'],default='local',
+                        help='Cloud providers send extracted audio and may incur real charges')
+    parser.add_argument('--provider-fallback',action='store_true',help='Explicitly allow a second cloud request on eligible failure')
     parser.add_argument('--language',default='id')
     parser.add_argument('--target',type=int,default=15,choices=[15,30,45,60,90])
     parser.add_argument('--count',type=int,default=2,choices=range(1,9))
@@ -34,7 +38,7 @@ def main():
                 r=client.post('/api/upload',files={'file':(args.video.name,f,'video/mp4')})
             r.raise_for_status()
             mid=r.json()['id']
-            r=client.post('/api/auto/'+mid,json={'language':args.language,'model':args.model,'targetDuration':args.target,'maxClips':args.count,'allowFallback':False,'width':args.width,'render':True,'framingMode':args.framing,'focus':args.focus,'rankingMode':args.ranking,'deliveryPackage':args.delivery})
+            r=client.post('/api/auto/'+mid,json={'language':args.language,'model':args.model,'provider':args.provider,'providerFallback':args.provider_fallback,'targetDuration':args.target,'maxClips':args.count,'allowFallback':False,'width':args.width,'render':True,'framingMode':args.framing,'focus':args.focus,'rankingMode':args.ranking,'deliveryPackage':args.delivery})
             r.raise_for_status()
             path='/api/jobs/'+r.json()['job_id']
             deadline=time.monotonic()+3600
@@ -58,6 +62,6 @@ def main():
                     probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_entries","stream=width,height,codec_name:format=duration","-of","json",str(path)]))
                     stream=probe["streams"][0];assert stream["codec_name"]=="h264" and stream["width"]==args.width
                     c=result["clips"][i];assert abs(float(probe["format"]["duration"])-(c["end"]-c["start"]))<.18
-            print(json.dumps({'transcript_method':result['transcript_method'],'clipping_method':result['clipping_method'],'caption_count':len(result['captions']),'word_count':sum(len(c['words']) for c in result['captions']),'clips':[{'seconds':round(c['end']-c['start'],2),'face_samples':c['tracking']['detections'],'samples':c['tracking']['samples'],'speaker_samples':c['tracking'].get('active_speaker_samples',0),'speaker_switches':c['tracking'].get('speaker_switches',0),'multi_face_samples':c['tracking'].get('multi_face_samples',0),'speech_method':c['tracking'].get('speech_method'),'vision_method':c['tracking'].get('vision_method'),'landmark_frames':c['tracking'].get('landmark_frames'),'haar_fallback_frames':c['tracking'].get('haar_fallback_frames'),'fallback_samples':c['tracking'].get('fallback_samples'),'switch_times':c['tracking'].get('switch_times',[]),'keyframes':len(c['cropKeyframes']),'editorial_score':c.get('score'),'layouts':[m.get('layout') for m in c['motionCards']],'motion_types':[m['kind'] for m in c['motionCards']]} for c in result['clips']],'mp4_count':result['export']['count'],'delivery_package':result['export'].get('delivery_package'),'checkpoints':job.get('checkpoints'),'warnings':result['warnings']},ensure_ascii=False,indent=2))
+            print(json.dumps({'transcript_method':result['transcript_method'],'stt_provider':(result.get('stt') or {}).get('provider'),'clipping_method':result['clipping_method'],'caption_count':len(result['captions']),'word_count':sum(len(c['words']) for c in result['captions']),'clips':[{'seconds':round(c['end']-c['start'],2),'face_samples':c['tracking']['detections'],'samples':c['tracking']['samples'],'speaker_samples':c['tracking'].get('active_speaker_samples',0),'speaker_switches':c['tracking'].get('speaker_switches',0),'multi_face_samples':c['tracking'].get('multi_face_samples',0),'speech_method':c['tracking'].get('speech_method'),'vision_method':c['tracking'].get('vision_method'),'landmark_frames':c['tracking'].get('landmark_frames'),'haar_fallback_frames':c['tracking'].get('haar_fallback_frames'),'fallback_samples':c['tracking'].get('fallback_samples'),'switch_times':c['tracking'].get('switch_times',[]),'keyframes':len(c['cropKeyframes']),'editorial_score':c.get('score'),'layouts':[m.get('layout') for m in c['motionCards']],'motion_types':[m['kind'] for m in c['motionCards']]} for c in result['clips']],'mp4_count':result['export']['count'],'delivery_package':result['export'].get('delivery_package'),'checkpoints':job.get('checkpoints'),'warnings':result['warnings']},ensure_ascii=False,indent=2))
 
 if __name__=='__main__':main()

@@ -1,25 +1,19 @@
-# Roadmap Klipin Studio — pribadi
+# Roadmap Klipin Studio — personal edition
 
-27 Desember 2026 · checkpoint **v0.7.0 alpha lokal**. Scope sesuai Aulya: alat clipper pribadi, bukan SaaS. **Tidak ada milestone v0.8, v0.9, v1.0, autentikasi, akun aplikasi, kredensial sosial, subscription, billing, kredit, deployment publik atau multi-tenant.** Versi setelah ini hanya perawatan bila dibutuhkan; tidak ada target rilis baru.
+30 Desember 2026 · v0.7.1 patch. Scope Aulya: pribadi, tanpa autentikasi akun aplikasi, subscription, credits, billing, public deployment, multi-tenant atau milestone v0.8–v1.0. Patch perawatan 0.7.x sesuai permintaan.
 
-## Deliverables v0.7
-
-| Prioritas | Task | Status |
+| Tahap | Prioritas/deliverable | Status |
 | --- | --- | --- |
-| P0 | Durable jobs, restart/retry/cancel | Teruji: kill server FFmpeg di batch, reuse MP4/checkpoint, antrean, pembatalan subprocess |
-| P0 | Pustaka, draft, direktori ekspor, cleanup | Teruji: persist setelah restart, konfirmasi, penjagaan draft/source, browser flow |
-| P0 | QA podcast raw 3–10+ menit 2+ speaker berizin | Belum tersedia; referensi screen recording tidak merupakan ground truth |
-| P1 | Laptop ringan, CPU/GPU | CPU profiles implemented; kinerja Windows fisik/GPU belum diukur |
-| P1 | Safe area, brand preset, parity | Posisi/guide/preset ditambah; pixel parity dan safe area platform tidak dijamin |
-| P1 | ZIP MP4 + SRT + judul/caption | Teruji: rebase, data asli, manifest, klip individual, delivery opsional |
+| v0.7.0 | Durable jobs, library, delivery, safe area, CPU profiles | Teruji: FFmpeg, restart/cancel, ZIP, draft |
+| v0.7.1 | Deepgram/ElevenLabs, fallback explicit, normalized cue/speaker, UI, audit/checkpoint | Implemented, 41 Python tests + JS. Belum live API/visual browser |
+| v0.7.2 | Hermes Director, OpenCode Go DeepSeek V4.1 Flash / Vercel Token Pass fallback | Direncanakan. Verifikasi model discovery/account limits, bounded tools, strict edit-plan JSON |
+| v0.7.3 | Editorial clip selection, grounded motion plan, AV speaker fusion | Direncanakan. Tidak mengarang timestamp/data/skor viral |
+| v0.7.4 | AI control center, usage/cost/quality monitoring | Direncanakan. Tidak billing aplikasi |
+| v0.7.5 | Docker/private VPS, CPU/disk limits, benchmark | Direncanakan. GreenCloud CPU policy dan retention harus dikonfirmasi |
 
-## Checklist maintenance (bukan milestone versi)
-
-- [ ] Coba sumber raw milik pengguna 3–10+ menit dua pembicara; anotasi speaker/momen; review ASR, cut, tracking, motion, subtitle yang tertutup UI platform.
-- [ ] Uji Windows Lenovo fisik, pemakaian RAM, durasi sumber panjang, variasi format dan kapasitas/low disk.
-- [ ] Uji visual parity Canvas/ASS pada semua tema/rasio/resolusi termasuk cinematic, subtitle panjang, B-roll.
-- [ ] Jika diperlukan sesuai perangkat, evaluasi GPU dengan fallback CPU; **tidak diimplementasikan**.
-- [ ] Jika diperlukan, lock antarproses runtime dan handle disk penuh/power-loss/restore dari backup; saat ini satu server per dir.
-- [ ] Regular backup, perbaiki bug atas kebutuhan nyata. Jangan expand ke SaaS/auth.
-
-Histori fitur versi sebelumnya tetap di CHANGELOG dan QA arsip.
+## Acceptance berikutnya
+- [ ] Live provider test pendek berizin, kedua STT, cek timing dan akurasi Indonesia/campuran bahasa, diarization ground truth; test timeout/cancel/2 jam dan biaya riil.
+- [ ] Hermes profile khusus, token internal, allowed MCP tools minimal, no shell, input transkrip sebagai data; accept only original segment IDs/ranges; safe fallback dan logging tanpa key.
+- [ ] Render pipeline tetap deterministic, satu worker; persist plan sebelum render. Verify no repeat paid STT upon checkpoint retry.
+- [ ] Raw podcast annotated, physical Windows, visual canvas/ASS, low disk, VPS resource metrics. Jika GreenCloud yang dipilih, minta izin FFmpeg dan private preview secara tertulis; no full sustained CPU.
+- [ ] Backup, docs, QA dan push private main tiap patch. Tidak expand ke SaaS/auth.

@@ -3888,3 +3888,19 @@ select:focus-visible {
 .safe-guide span{position:absolute;top:4px;left:4px;color:#ffddbb;font-size:8px;background:#111c;padding:3px}
 .safe-guide[hidden]{display:none}.preview-screen{overflow:hidden}
 @media(max-width:600px){.storage-panel{grid-template-columns:1fr}.workflow-dialog{padding:17px}.workflow-tab{padding:7px 9px}.workflow-toolbar{gap:5px}.workflow-head{align-items:flex-start}.workflow-actions{gap:5px}}
+
+/* v0.7.1 STT provider controls: clearly distinguish cloud processing from local. */
+.stt-config {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #3c4651;
+  border-radius: 10px;
+  background: #1b212b;
+}
+.stt-toggle { display: flex; gap: 9px; align-items: flex-start; font-size: 12px; color: #dce4ed; }
+.stt-toggle input { accent-color: #ff986f; margin: 2px 0 0; }
+.stt-toggle small { display: block; margin-top: 3px; font-size: 11px; color: #aab6c6; line-height: 1.45; }
+.stt-status { margin: 8px 0 0; font-size: 12px; line-height: 1.55; color: #becbd9; overflow-wrap: anywhere; }
+.stt-toggle:has(input:disabled) { opacity: .65; }
+.transcript-toolbar select { max-width: 100%; min-width: 0; }
+#aiProvider, #autoProvider { min-width: 0; }

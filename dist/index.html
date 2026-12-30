@@ -130,7 +130,7 @@
         </div>
         <p>Videomu tetap milikmu.</p>
         <span>Pengeditan browser dilakukan di perangkat ini.</span>
-        <div class="version-label">KLIPIN STUDIO <span>v0.7</span></div>
+        <div class="version-label">KLIPIN STUDIO <span>v0.7.1</span></div>
       </div>
     </aside>
 
@@ -688,7 +688,12 @@
           <option value="id">Indonesia</option>
           <option value="en">English</option>
           <option value="auto">Otomatis</option></select
-        ><label class="sr-only" for="aiModel">Model</label
+        ><label class="sr-only" for="aiProvider">Provider transkripsi</label>
+        ><select id="aiProvider" aria-label="Provider transkripsi">
+          <option value="local">Whisper lokal</option>
+          <option value="deepgram">Deepgram · Nova-3</option>
+          <option value="elevenlabs">ElevenLabs · Scribe v3</option></select
+        ><label class="sr-only" for="aiModel">Model Whisper lokal</label
         ><select id="aiModel">
           <option value="tiny">Tiny · cepat</option>
           <option value="base" selected>Base · seimbang</option>
@@ -700,7 +705,11 @@
           disabled
         >
           <svg><use href="#i-caption" /></svg>Transkripsi AI</button
-        ><span id="asrStatus">AI tersedia di mesin lokal</span>
+        >
+      </div>
+      <div class="stt-config" aria-label="Pengaturan speech-to-text">
+        <label class="stt-toggle"><input type="checkbox" id="aiProviderFallback"/><span>Izinkan provider cloud cadangan <small>Hanya jika kedua API key tersedia; dapat menambah biaya.</small></span></label>
+        <p id="asrStatus" class="stt-status" role="status">Memeriksa provider…</p>
       </div>
       <label for="srtText" class="sr-only">Isi subtitle berformat SRT</label
       ><textarea
@@ -822,7 +831,8 @@
       <div class="auto-settings">
         <label
           >Sumber transkrip<select id="autoTranscript">
-            <option value="auto">SRT jika ada / Whisper AI</option>
+            <option value="auto">SRT jika ada / transkripsi AI</option>
+            <option value="fresh">Transkripsi ulang · abaikan subtitle lama</option>
             <option value="provided">Transkrip yang sudah ada</option>
             <option value="audio">Tanpa transkrip · sinyal audio</option>
           </select></label
@@ -835,7 +845,13 @@
           </select></label
         >
         <label
-          >Model Whisper<select id="autoModel">
+          >Provider transkripsi<select id="autoProvider">
+            <option value="local">Whisper lokal</option>
+            <option value="deepgram">Deepgram · Nova-3</option>
+            <option value="elevenlabs">ElevenLabs · Scribe v3</option>
+          </select></label>
+        <label
+          >Model Whisper lokal<select id="autoModel">
             <option value="tiny">Tiny · ringan</option>
             <option value="base" selected>Base · seimbang</option>
             <option value="small">Small · lebih berat</option>
@@ -882,6 +898,10 @@
         </select></label>
         <label class="layer-wide" for="autoFocus">Topik prioritas opsional<input id="autoFocus" maxlength="180" placeholder="Misalnya: investasi saham" /></label>
       </div>
+      <div class="stt-config">
+        <label class="stt-toggle"><input type="checkbox" id="autoProviderFallback"/><span>Izinkan provider cloud cadangan <small>Berbeda dari fallback tanpa transkrip.</small></span></label>
+        <p id="autoSttStatus" class="stt-status" role="status"></p>
+      </div>
       <div class="auto-options">
         <label
           ><input type="checkbox" id="autoTrack" checked /><span
@@ -912,7 +932,7 @@
         >
         <label><input type="checkbox" id="autoDelivery" checked /><span>Paket upload per klip<small>MP4, subtitle SRT relatif klip, judul &amp; kutipan transkrip</small></span></label>
         <label
-          ><input type="checkbox" id="autoFallback" checked /><span
+          ><input type="checkbox" id="autoFallback" /><span
             >Izinkan fallback tanpa transkrip
             <small
               >Jika ASR gagal: sinyal audio / interval, bukan pemahaman isi;

@@ -169,21 +169,21 @@ class WorkflowTests(unittest.TestCase):
         p=start()
         try:
             with self.source.open("rb") as f:
-                r=httpx.post(base+"/api/upload",files={"file":("source.mp4",f,"video/mp4")},timeout=10)
+                r=httpx.post(base+"/api/upload",files={"file":("source.mp4",f,"video/mp4")},timeout=10,trust_env=False)
             self.assertEqual(r.status_code,200,r.text);mid=r.json()["id"]
             clips=[{"start":0,"end":1,"width":360,"renderProfile":"fast"},{"start":0,"end":8,"width":1080,"renderProfile":"quality"}]
-            r=httpx.post(base+"/api/batch/"+mid,json={"clips":clips,"deliveryPackage":True});r.raise_for_status();jid=r.json()["job_id"]
+            r=httpx.post(base+"/api/batch/"+mid,json={"clips":clips,"deliveryPackage":True},trust_env=False);r.raise_for_status();jid=r.json()["job_id"]
             folder=self.runtime/"jobs"/jid
             first=folder/"clips"/"klip-01.mp4"
             wait_until(lambda:first.exists() and bool(list(folder.glob("render.partial-*.mp4"))),30)
             before=first.stat().st_mtime_ns
             p.kill();p.wait(timeout=10)
             p=start()
-            j=httpx.get(base+"/api/jobs/"+jid).json();self.assertEqual(j["status"],"interrupted",j)
-            self.assertEqual(httpx.get(base+"/api/exports/"+jid+".zip").status_code,409)
-            r=httpx.post(base+"/api/jobs/"+jid+"/resume");r.raise_for_status()
+            j=httpx.get(base+"/api/jobs/"+jid,trust_env=False).json();self.assertEqual(j["status"],"interrupted",j)
+            self.assertEqual(httpx.get(base+"/api/exports/"+jid+".zip",trust_env=False).status_code,409)
+            r=httpx.post(base+"/api/jobs/"+jid+"/resume",trust_env=False);r.raise_for_status()
             def terminal():
-                j=httpx.get(base+"/api/jobs/"+jid).json()
+                j=httpx.get(base+"/api/jobs/"+jid,trust_env=False).json()
                 return j if j["status"] in ("done","error") else None
             j=wait_until(terminal,100);self.assertEqual(j["status"],"done",j)
             self.assertEqual(first.stat().st_mtime_ns,before)

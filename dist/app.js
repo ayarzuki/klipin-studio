@@ -296,6 +296,8 @@ function showAutoResult(result) {
   const choices = {
     provided: "SRT / transkrip tersedia",
     "faster-whisper": "Whisper AI",
+    deepgram: "Deepgram Nova-3",
+    elevenlabs: "ElevenLabs Scribe v3",
     none: "Tanpa transkrip",
   };
   const methods = {
@@ -417,6 +419,43 @@ function momentList() {
     });
   updateActions();
 }
+const sttLabels = {local:"Whisper lokal",deepgram:"Deepgram Nova-3",elevenlabs:"ElevenLabs Scribe v3"};
+const sttConfigured = p => !!(health.stt_providers?.[p]?.configured ?? (p==="local" && health.asr_available));
+const backupStt = p => p==="deepgram" ? "elevenlabs" : p==="elevenlabs" ? "deepgram" : null;
+let sttInitialized = false;
+function syncSttControls(){
+  const ids=["ai","auto"];
+  if(!sttInitialized && health.ok){
+    const recommended=health.stt_default_provider||"local";
+    const chosen=Object.hasOwn(sttLabels,recommended)?recommended:"local";
+    ids.forEach(k=>{$(k+"Provider").value=chosen;});
+    sttInitialized=true;
+  }
+  for(const k of ids){
+    const provider=$(k+"Provider"), model=$(k+"Model"), fallback=$(k+"ProviderFallback");
+    const mode=$("autoTranscript").value;
+    const bypass=k==="auto" && (mode==="provided" || mode==="audio" || (mode==="auto" && state.captions.length>0));
+    const value=provider.value, cloud=value!=="local", backup=backupStt(value);
+    // Unconfigured providers remain selectable so their setup status is visible.
+    for(const option of provider.options){
+      option.textContent=sttLabels[option.value]+(sttConfigured(option.value)?" · terkonfigurasi":" · belum tersedia");
+    }
+    provider.disabled=bypass || !health.ffmpeg;
+    model.disabled=bypass || cloud || !health.ffmpeg;
+    fallback.disabled=bypass || !cloud || !sttConfigured(value) || !sttConfigured(backup);
+    if(!cloud || !sttConfigured(backup)) fallback.checked=false;
+    const availability=["deepgram","elevenlabs"].map(p=>sttLabels[p]+": "+(sttConfigured(p)?"key tersedia":"belum dikonfigurasi")).join(" · ");
+    const msg=bypass ? (mode==="audio"?"Tidak ada audio yang dikirim ke layanan STT.":"Memakai subtitle yang sudah ada; tidak memanggil STT.")
+      : !health.ffmpeg ? "Jalankan server Klipin untuk transkripsi AI."
+      : !sttConfigured(value) ? sttLabels[value]+" belum tersedia. Atur API key di environment server atau gunakan SRT."
+      : cloud ? "Audio saja akan dikirim ke "+sttLabels[value]+(fallback.checked?" atau "+sttLabels[backup]:"")+". Permintaan dapat menggunakan kuota/kredit API."
+      : "Whisper berjalan lokal; model dapat diunduh pada penggunaan pertama.";
+    $(k==="ai"?"asrStatus":"autoSttStatus").textContent=msg+" "+availability;
+  }
+}
+for (const id of ["aiProvider","aiProviderFallback","autoProvider","autoProviderFallback","autoTranscript"]) {
+  $(id).addEventListener("change",()=>{syncSttControls(); $("transcribeAI").disabled=!valid()||!health.ffmpeg||!sttConfigured($("aiProvider").value)||jobBusy;});
+}
 function updateActions() {
   const ready = valid();
   for (const id of [
@@ -443,15 +482,14 @@ function updateActions() {
     : "Ekspor batch";
   $("audioWaveform").disabled = !ready || !health.ffmpeg || jobBusy;
   $("exportMp4").disabled = !ready || !health.ffmpeg || jobBusy;
-  $("transcribeAI").disabled = !ready || !health.asr_available || jobBusy;
+  syncSttControls();
+  $("transcribeAI").disabled = !ready || !health.ffmpeg || !sttConfigured($("aiProvider").value) || jobBusy;
   $("exportWebm").disabled = !ready || jobBusy;
   $("exportSrt").disabled = !state.captions.length;
   $("mp4Availability").textContent = health.ffmpeg
     ? "Render FFmpeg lokal (H.264)"
     : "Jalankan paket mesin lokal Klipin";
-  $("asrStatus").textContent = health.asr_available
-    ? "Paket Whisper terpasang · bobot model diperlukan saat pemakaian pertama"
-    : "AI Whisper belum tersedia; gunakan SRT";
+
 }
 function sync() {
   const d = Math.max(0, state.end - state.start);
@@ -501,7 +539,7 @@ function sync() {
   $("wordHighlight").checked = state.wordHighlight !== false;
   $("motionToggle").checked = state.motionEnabled;
   $("transcriptStatus").textContent = state.captions.length
-    ? `${state.captions.length} subtitle${state.captions.some((c) => c.words?.length) ? " · timing kata" : ""}`
+    ? `${state.captions.length} subtitle${state.captions.some((c) => c.words?.length) ? " · timing kata" : ""}${state.captions.some(c=>c.speaker)?" · "+new Set(state.captions.map(c=>c.speaker).filter(Boolean)).size+" pembicara (audio)":""}`
     : "Belum ada transkrip";
   $("motionCount").textContent =
     `${state.motionCards.length} kartu · ${state.broll.length} B-roll`;
@@ -1049,14 +1087,20 @@ async function transcribe() {
   const id = await ensureMedia();
   const j = await api(
     "/api/transcribe/" + id,
-    json({ language: $("aiLanguage").value, model: $("aiModel").value }),
+    json({ language: $("aiLanguage").value, model: $("aiModel").value, provider:$("aiProvider").value, providerFallback:$("aiProviderFallback").checked && !$("aiProviderFallback").disabled }),
   );
   const res = await poll(j.job_id);
-  state.captions = res.segments || [];
+  if(!res.segments?.length){
+    toast((sttLabels[res.provider]||"Whisper")+": tidak ada ucapan terdeteksi. Subtitle lama dipertahankan.","info");
+    return;
+  }
+  state.captions = res.segments;
   state.motionCards = motionFromCues(state.captions);
   sync();
   recommend();
-  toast(`${state.captions.length} bagian transkrip dibuat.`, "success");
+  const label=sttLabels[res.provider] || "Whisper";
+  toast(state.captions.length ? `${label}: ${state.captions.length} bagian transkrip dibuat.` : `${label}: tidak ada ucapan terdeteksi.`, state.captions.length?"success":"info");
+  if(res.warnings?.length) toast(res.warnings.join(" "), "info");
 }
 async function rank() {
   if (!health.semantic_configured || !moments.length) return;
@@ -1089,19 +1133,27 @@ $("autoAnalyze").onclick = () => {
   $("autoGraphics").checked = state.motionEnabled;
   $("autoRankMode").querySelector('option[value="ollama"]').disabled = !health.semantic_configured;
   if ($("autoRankMode").value === "ollama" && !health.semantic_configured) $("autoRankMode").value = "smart";
+  syncSttControls();
   $("autoRuntime").textContent =
-    `Whisper: ${health.asr_available ? "paket siap, model diunduh saat diperlukan" : "belum terpasang"} · landmark: ${health.landmark_available ? "paket neural siap (model ±3,7 MB)" : health.vision_available ? "Haar ringan" : "belum terpasang"} · embedding multilingual: ${health.embedding_supported ? "paket siap; unduhan model pertama ±127 MB" : "fallback editorial"}. Active speaker adalah estimasi, bukan identifikasi. Pemrosesan lokal.`;
+    `Landmark: ${health.landmark_available ? "paket neural siap (model ±3,7 MB)" : health.vision_available ? "Haar ringan" : "belum terpasang"} · embedding multilingual: ${health.embedding_supported ? "paket siap; unduhan model pertama ±127 MB" : "fallback editorial"}. Active speaker visual adalah estimasi; speaker ID dari STT tidak mengidentifikasi wajah.`;
   $("autoFormat").textContent = `Format ${state.aspect}`;
   dialog("autoDialog");
 };
 $("startAuto").onclick = () => {
   const mode = $("autoTranscript").value;
   if (mode === "provided" && !state.captions.length) {
-    toast("Impor SRT dahulu atau pilih Whisper AI.", "error");
+    toast("Impor SRT dahulu atau pilih transkripsi AI.", "error");
+    return;
+  }
+  const needsStt=mode==="fresh" || (mode==="auto" && !state.captions.length);
+  if(needsStt && $("autoProvider").value!=="local" && !sttConfigured($("autoProvider").value)){
+    toast("Provider cloud belum dikonfigurasi. Atur API key server atau pilih mode lain.","error");
     return;
   }
   const settings = {
     transcriptMode: mode,
+    provider: $("autoProvider").value,
+    providerFallback: $("autoProviderFallback").checked && !$("autoProviderFallback").disabled,
     rankingMode: $("autoRankMode").value,
     framingMode: $("autoFramingMode").value,
     graphicsMode: $("autoGraphicsMode").value,
@@ -1110,7 +1162,7 @@ $("startAuto").onclick = () => {
     captionPosition: state.captionPosition,
     renderProfile: $("autoProfile").value,
     deliveryPackage: $("autoDelivery").checked,
-    captions: mode === "audio" ? [] : state.captions,
+    captions: mode === "audio" || mode === "fresh" ? [] : state.captions,
     language: $("autoLanguage").value,
     model: $("autoModel").value,
     targetDuration: Number($("autoDuration").value),
@@ -1656,12 +1708,12 @@ async function checkHealth() {
   );
   refreshJobBadge();
   $("modeNote").textContent = health.ffmpeg
-    ? `Mesin lokal aktif. MP4 siap · Whisper ${health.asr_available ? "terpasang" : "opsional"} · Framing ${health.vision_available ? "terpasang" : "opsional"} · Embedding multilingual ${health.embedding_supported ? "paket siap" : "opsional"}.`
+    ? `Mesin lokal aktif. MP4 siap · STT ${["local","deepgram","elevenlabs"].filter(sttConfigured).map(p=>sttLabels[p]).join(", ") || "opsional"} · Framing ${health.vision_available ? "terpasang" : "opsional"} · Embedding multilingual ${health.embedding_supported ? "paket siap" : "opsional"}.`
     : "Mode browser: trim, subtitle, motion dan ekspor video. Untuk AI lokal, tracking, MP4, dan batch jalankan paket laptop.";
   updateActions();
 }
 // Local workflow. The portable editor still works without a local worker.
-const localReady=()=>health.version==="0.7.0"&&health.mode==="local";
+const localReady=()=>["0.7.0","0.7.1"].includes(health.version)&&health.mode==="local";
 const jobLabels={auto:"Auto clipping",transcribe:"Transkripsi",rank:"Seleksi klip",track:"Framing",render:"Render MP4",batch:"Batch ekspor"};
 const jobStatuses={queued:"Antrean",running:"Berjalan",cancelling:"Membatalkan",cancelled:"Dibatalkan",interrupted:"Terhenti",done:"Selesai",error:"Gagal"};
 const runningJob=j=>["queued","running","cancelling"].includes(j.status);
