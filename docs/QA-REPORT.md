@@ -1,16 +1,27 @@
-# QA v0.7.3–v0.7.4 — 30 Desember 2026
+# QA v0.7.4+podcast.1 — 30 Desember 2026
 
-## Scope and reproducible commands
-- `node --check dist/app.js && node --check dist/engine.js`
-- `npm test`: 30 engine assertions passed (26 prior + 4 zoom geometry), STT and Hermes DOM doubles.
-- `python -m unittest discover -s tests -p '*_test.py' -v`: 63 tests passed, 53 regression + 6 advanced + 3 control + 1 real zoom pixel test. Includes actual synthetic FFmpeg MP4/ZIP delivery; external HTTP mocked only.
-- Advanced: full cue/word containment, numeric negation fallback, cutaway budget, lexical dedupe, strict Hermes motion IDs, speaker fusion independent evidence, silence/overlap/reset, zoom criteria.
-- Control: persistent admissions, UTC rollover, failed/pending requests count, unknown estimates, snapshot rates, secret exclusion, zero-cap denial before STT, origin guard, corrupt journal fails closed; STT/Hermes checkpoint resume does not add event. Quality counts from finished auto job.
-- Renderer: actual FFmpeg synthetic red edge cropped away at 112% vs 100%; existing crop Y/animated pixels, captions/ASS, package ZIP and delivery tests remain. Canvas crop function assertions (not exact full visual parity).
-- Initial regression found that requiring fully contained text for manual delivery removed a legacy overlapping-cue excerpt. Preserved manual caption, explicitly marked overlapping excerpt, and added grounded description; auto export uses strict contained excerpt.
+## Commands and results
+- `node --check dist/app.js && node --check dist/engine.js`: pass.
+- `npm test`: pass, including 15 baseline engine assertions, prior UI checks and the podcast preset/canvas timing test doubles.
+- `python -m unittest discover -s tests -p '*_test.py' -v`: 71 tests pass. Includes 7 focused podcast tests and actual FFmpeg checks for intro still timing, resume-compatible clean default, caption and title rendering, and compact Smart Hybrid motion output.
+- `python scripts/build_portable.py Klipin-Studio-Preview-v0.7.4.html`: built the standalone preview from current `dist` source.
+- FFprobe confirmed H.264/AAC portrait exports from supplied podcast material. Sample frames reviewed for opening, live podcast and cinematic motion. Hybrid render was also verified with a synthetic source.
 
-## Not verified
-- Live Deepgram, ElevenLabs, Hermes, OpenCode Go, Vercel Token Pass, DeepSeek runtime/catalog or actual billing. No real cloud requests or owner keys.
-- Real podcast accuracy (active speaker mapping, word timing, clip editorial quality, motion), model downloads, native Windows, VPS 4-core/8GB/60GB sustained performance, actual video production workflow.
-- Browser UI visual test attempted using Playwright/Chromium; wrapper exists but Chromium binary absent. Static DOM and engine tests only; manual desktop/mobile review remains. Do not claim visual parity.
-- Test real accounts only on approved short source, with explicitly authorized spend, after isolating Hermes. v0.7.5 waits on VPS purchase.
+## Coverage
+- Clean default disables motion and branding and creates an intro title only from transcript text in clip bounds. Partial ASR phrases use contained timed words. Missing qualifying hook remains empty. Intro duration never exceeds 2 seconds and leaves motion after the intro.
+- Cinematic retains grounded concepts and real FFmpeg render/ZIP path. Smart Hybrid selects only numeric/comparison cards, at most two per clip, with total duration no greater than 15 percent. Compact panel renderer works in FFmpeg.
+- Canvas unit test verifies preset switching, opening start/end, hook, and compact scene timing. FFmpeg pixel-delta checks confirm the intro samples one still while the later frame resumes motion.
+- Older requests with no preset field enter legacy mode during dispatch. New request schemas reject invalid preset names.
+
+## Boundaries
+- A connected browser was attempted, but its workspace is isolated from this execution container and cannot reach `127.0.0.1:8765`. No full browser or mobile screenshot test. DOM tests use a test double.
+- Tests use synthetic FFmpeg media and the owner's supplied podcast references. There is no annotated natural dual-speaker accuracy benchmark. Caption wording and hook quality still need review against actual STT output.
+- No live Deepgram, ElevenLabs, Hermes, OpenCode Go, Vercel Token Pass, provider cost or external model validation. No Windows device or VPS benchmark.
+
+## Reproduce
+```bash
+node --check dist/app.js && node --check dist/engine.js
+npm test
+python -m unittest discover -s tests -p '*_test.py' -v
+python scripts/build_portable.py Klipin-Studio-Preview-v0.7.4.html
+```

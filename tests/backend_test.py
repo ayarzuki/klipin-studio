@@ -252,6 +252,25 @@ class BackendIntegrationTest(unittest.TestCase):
         self.assertLess(delta(first,second),2)
         self.assertGreater(delta(second,live),10)
 
+    def test_hybrid_compact_motion_renders_with_opening(self):
+        cue = {"start": .5, "end": 3.5, "text": "Harga naik 25 persen."}
+        card = {"start": 2., "end": 3.4, "label": "PERSENTASE", "value": "25 persen",
+                "kind": "percentage", "metric": .25, "layout": "compact"}
+        job = self.client.post("/api/render/"+self.media["id"], json={
+            "start": .5, "end": 3.5, "width": 360, "brand": "", "title": "Hook podcast",
+            "openingEnabled": True, "captions": [cue], "motionCards": [card],
+            "motionEnabled": True, "normalizeAudio": False,
+        }).json()
+        result = self.wait_job(job["job_id"])
+        self.assertEqual((result["width"], result["height"]), (360, 640))
+        self.assertAlmostEqual(result["duration"], 3., delta=.1)
+        output = self.root / "hybrid-compact.mp4"
+        output.write_bytes(self.client.get(result["url"]).content)
+        ass = subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(output), "-vf",
+                                       "select='eq(n,15)',scale=36:64", "-frames:v", "1",
+                                       "-pix_fmt", "gray", "-f", "rawvideo", "-"], timeout=15)
+        self.assertEqual(len(ass), 36*64)
+
     def test_one_click_auto_with_transcript_and_real_zip(self):
         import zipfile,io
         demo=Path(__file__).resolve().parents[1]/'dist'/'demo.mp4'

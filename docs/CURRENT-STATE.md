@@ -1,14 +1,15 @@
-# Kondisi terakhir — v0.7.4 (30 Desember 2026)
+# Kondisi terakhir — v0.7.4+podcast.1 (30 Desember 2026)
 
-Baseline v0.7.2 private main 5710798bbce4cbde59e802786c2a5d456282e656, tree 353a2116795e63d5c81b45543e8acaa399d54ef9 identik checkout sebelum patch. Scope Aulya: personal clipper, tidak ada akun aplikasi, login, SaaS billing, multi-tenant, public exposure atau v0.8–v1.0.
+Code patch `e3768e4` is on private `main`; this verification and documentation follow it. Check GitHub `main` before using this workspace snapshot; no force push. Patch is additive on v0.7.4; personal local scope, no app login or SaaS, and no v0.8–v1.0.
 
-## Implemented in this patch
-- v0.7.3: smarter editorial candidates, strict nonoverlap/duplicate screening, grounded bounded cutaway options, Hermes selection by existing IDs only; freeze candidate pool before submit. Audio diarization + independently supported in-shot mouth evidence (not identity), separate counts, smart zoom, quality flags + grounded description. Existing video/caption/motion, ZIP and checkpoints preserved.
-- v0.7.4: server-owned Control Center defaults/usage/rates, provider configuration vs observed outcomes, explicit read-only Hermes profile preflight; 120 minutes external audio, 20 Hermes runs UTC day by default, adjustable; attempts counted before call, crash/resume conservative, no key in UI, partial estimate optional only. Current-control quality flags across recent jobs, no automatic external calls.
-- See ADVANCED-CLIPPING.md and AI-CONTROL-CENTER.md; previous v0.7.2 documented in QA-REPORT-v0.7.2.md.
+## Implemented
+- v0.7.3–v0.7.4 features remain in place: grounded clip candidates and motion, cautious AV evidence, smart zoom, AI Control defaults and durable admission caps.
+- New Clean Podcast default, Cinematic Podcast, and Smart Hybrid presets. Clean disables graphics and brand. Cinematic keeps grounded full-screen scenes. Hybrid chooses at most two number/comparison cards with total coverage capped at 15% and compact panel layout.
+- Automatic opening still is taken from the tracked source frame. A short title hook is selected from complete, in-range transcript cues or timestamped words. A missing usable hook leaves a still without title and adds a warning. Source audio and subtitle timestamps continue.
+- Old in-flight job requests missing the new preset field resume as legacy. Direct MP4 titles without the opening option retain their previous full-clip display.
 
 ## Verification / boundaries
-See QA-REPORT.md for test counts and actual results. Real provider credentials, gateway entitlement/rates, live model accuracy, actual podcast quality, Windows physical laptop, VPS benchmark not confirmed. No claim of render parity at all pixel/zoom settings, or provider failover in real accounts. Default local/Smart, cloud opt-in. No user login; private access via loopback/network boundary is mandatory.
+`docs/QA-REPORT.md`: JavaScript unit/DOM-double tests and 71 Python tests pass, with actual local FFmpeg MP4 rendering and caption/title frame checks. Synthetic and supplied-source render samples were reviewed. The connected browser cannot reach this isolated workspace, so full browser visual testing is pending. No live Deepgram, ElevenLabs, Hermes, OpenCode Go, Vercel or account billing was tested. Speech accuracy needs owner-approved natural podcast ground truth. No Windows hardware or VPS benchmark.
 
 ## Next
-v0.7.5 deferred until owner buys VPS. Prepare private deployment only after confirmation: FFmpeg permission/sustained CPU policy, 4-core/8GB/60GB storage benchmark, retention and cleanup, secure private tunnel/VPN, real short live API tests with approval, backup of runtime including ai-control journal. No v0.8–v1.0.
+v0.7.5 stays gated on Aulya's VPS purchase. Then assess FFmpeg policy, CPU/disk and backup with private access. No v0.8–v1.0.

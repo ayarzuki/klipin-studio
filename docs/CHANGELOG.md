@@ -2,6 +2,13 @@
 
 Versi menggunakan versi produk, bukan versi deployment. Tulis entri baru paling atas pada tiap sesi.
 
+## 0.7.4+podcast.1 — 30 Desember 2026 — Podcast presets
+- Clean Podcast becomes the Auto Clipping default. Disable graphics and brand. Optionally render an opening still from the tracked source frame, with an on-clip subtitle hook for up to two seconds. Original audio and subtitle timing continue.
+- Cinematic Podcast retains grounded full-screen motion scenes after the intro. Smart Hybrid selects at most two numeric/comparison cards, caps their combined duration at 15% of the clip, and displays compact panels.
+- Hook selection uses only complete cue text or fully contained timed words inside the selected clip. If none qualifies, show the opening still without a title and flag it for review. No generated hook wording.
+- Preview and FFmpeg use the same opening duration and crop sample. Legacy direct-render titles keep their full-range behavior when the opening option is off. Requests persisted before this patch receive `podcastPreset=legacy` on resume.
+- Validation: `npm test` and the complete Python suite pass, including a real FFmpeg export for compact Smart Hybrid. Live provider, audio accuracy, Windows laptop and native browser rendering remain unverified. See QA-REPORT.md.
+
 ## 0.7.4 — 30 Desember 2026 — Personal AI Control Center
 - Sidebar AI Control: provider configuration vs observed outcomes, explicit Hermes read-only preflight, persistent route/defaults/presets, review-first, local guardrail 120 STT minutes and 20 Hermes admissions per UTC day by default, owner-editable including zero.
 - Atomic usage journal across jobs/restarts, separate provider fallback attempts, conservative unknown/pending accounting, no repeat admission for saved checkpoints. Rate snapshot & partial USD estimate only with owner-supplied rates and reported fields; no billing, credit, or balance API.

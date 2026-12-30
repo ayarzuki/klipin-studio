@@ -1,4 +1,4 @@
-# Klipin Studio 0.7.4
+# Klipin Studio 0.7.4+podcast.1
 
 Studio clipping **pribadi dan lokal, tanpa autentikasi, login, kredit, subscription atau billing**, untuk podcast, wawancara, edukasi, dan konten kreator. Produk independen dari Lolosin dan api-indo; nama **Klipin** masih nama kerja.
 
@@ -34,6 +34,9 @@ Jika memiliki folder model CTranslate2 yang sah dan berisi `model.bin`, gunakan 
 
 ## External STT (v0.7.1)
 Deepgram Nova-3 dan ElevenLabs Scribe v3 tersedia di dialog Subtitle dan Auto clipping. Instal requirements.txt; set DEEPGRAM_API_KEY, ELEVENLABS_API_KEY, KLIPIN_STT_PRIMARY=deepgram di environment server lalu restart. Pilih provider, bahasa, opsional fallback cloud; audio saja dikirim jika dipilih, bukan video. API request lama tetap local. Fallback cloud dapat menambah biaya, berbeda dari signal fallback. API key configured bukan health check live. Word timing dan anonymous audio speaker labels disimpan di checkpoint. Lihat [AI-PROVIDERS.md](docs/AI-PROVIDERS.md) untuk setup Windows/Linux, privacy, error/fallback dan live QA. Tidak ada panggilan nyata dalam QA mock.
+
+## Podcast presets (v0.7.4+podcast.1)
+In **Auto clipping**, choose Clean Podcast, Cinematic Podcast, or Smart Hybrid. Clean Podcast is selected for a new install and adds a short opening still and hook selected from the clip transcript. Audio and subtitles continue during the opening. Toggle the opening off to keep a moving frame. Cinematic places grounded full-screen motion after the opening. Smart Hybrid uses at most two compact number or comparison panels, with combined duration capped at 15% of the short. Review the hook and subtitles before publishing.
 
 ## Advanced clipping & AI Control Center (v0.7.3–v0.7.4)
 
@@ -115,4 +118,4 @@ python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -p '*_test.py' -v
 ```
 
-Lihat [docs/QA-REPORT.md](docs/QA-REPORT.md) untuk hasil v0.7.3–v0.7.4 dan [arsip v0.6](docs/QA-REPORT-v0.6.md). Raw podcast anotasi, Windows fisik, GPU, Ollama hidup dan parity piksel lengkap belum tervalidasi. Ini checkpoint lokal pribadi, bukan deployment publik. Tidak ada target v0.8 hingga v1.0.
+Lihat [docs/QA-REPORT.md](docs/QA-REPORT.md) untuk hasil v0.7.4+podcast.1 dan riwayat v0.7.3–v0.7.4 dan [arsip v0.6](docs/QA-REPORT-v0.6.md). Raw podcast anotasi, Windows fisik, GPU, Ollama hidup dan parity piksel lengkap belum tervalidasi. Ini checkpoint lokal pribadi, bukan deployment publik. Tidak ada target v0.8 hingga v1.0.
