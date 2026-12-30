@@ -130,7 +130,7 @@
         </div>
         <p>Videomu tetap milikmu.</p>
         <span>Pengeditan browser dilakukan di perangkat ini.</span>
-        <div class="version-label">KLIPIN STUDIO <span>v0.7.1</span></div>
+        <div class="version-label">KLIPIN STUDIO <span>v0.7.2</span></div>
       </div>
     </aside>
 
@@ -887,6 +887,7 @@
           <option value="smart">AI multilingual · konteks &amp; variasi</option>
           <option value="editorial">Editorial · tanpa unduhan model</option>
           <option value="ollama">Ollama lokal · jika dikonfigurasi</option>
+          <option value="hermes">Hermes Director · DeepSeek V4.1 Flash</option>
         </select></label>
         <label>Strategi framing<select id="autoFramingMode">
           <option value="speaker">Neural landmark · speaker</option><option value="light">Mouth motion · ringan</option>
@@ -901,6 +902,11 @@
       <div class="stt-config">
         <label class="stt-toggle"><input type="checkbox" id="autoProviderFallback"/><span>Izinkan provider cloud cadangan <small>Berbeda dari fallback tanpa transkrip.</small></span></label>
         <p id="autoSttStatus" class="stt-status" role="status"></p>
+      </div>
+      <div class="stt-config" id="directorConfig">
+        <div class="director-header"><strong>Hermes AI Director</strong><span id="directorBadge" class="director-badge">Belum dikonfigurasi</span></div>
+        <div class="director-route"><span>OpenCode Go</span><span class="director-arrow">→</span><span>Vercel Token Pass</span><span class="director-arrow">→</span><span>Editorial lokal</span></div>
+        <p id="directorStatus" class="stt-status" role="status"></p>
       </div>
       <div class="auto-options">
         <label

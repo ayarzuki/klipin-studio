@@ -60,3 +60,8 @@ outputs/
 # Only the original demo supplied with source is intended for Git.
 !dist/demo.mp4
 !dist/demo.srt
+
+# Hermes profile templates only; never persist a live profile in source.
+config/hermes/config.yaml
+config/hermes/profile.env
+config/hermes/.env

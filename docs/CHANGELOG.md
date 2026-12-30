@@ -2,6 +2,14 @@
 
 Versi menggunakan versi produk, bukan versi deployment. Tulis entri baru paling atas pada tiap sesi.
 
+## 0.7.2 — 30 Desember 2026 — Hermes AI Director
+- Optional rankingMode=hermes via authenticated loopback Runs API with dedicated profile. Config templates set OpenCode Go DeepSeek V4.1 Flash primary and AI Gateway Vercel Token Pass-scoped DeepSeek V4.1 Flash 1214 fallback. No direct LLM calls by Klipin.
+- Bounded 24 candidate alternatives, lexical focus, original ranges/title, strict JSON ID/int score/reason enum and nonoverlap. Invalid plan, unexpected route, timeout/offline → editorial lokal with warning.
+- Preflight profile alias/advertised tools, disabled tools/memory/auto-title/bounded iteration/retry template, private OS isolation guidance. One submission per job; intent/run ID checkpoint; stop best-effort, known ID poll/reuse; audit actual provider/model and reported token counts. No raw model response or key in audit.
+- UI selectable Director, configured not online, explicit consent to transcript excerpts/focus, actual route/fallback display. Default legacy remains Smart/local, Deepgram/ElevenLabs/Whisper/SRT unchanged. No new dependency or app login.
+- 53 Python tests (12 new) + JS engine and DOM controls passed, actual FFmpeg ZIP via mock Hermes. No live Hermes/provider key, model quality, browser visual or VPS verification. Added standalone preflight CLI.
+- Update docs/HERMES-DIRECTOR.md, config templates, CHANGELOG, ROADMAP, CURRENT-STATE, HANDOFF, QA, architecture, portable release. Next v0.7.3 smarter clipping/grounded motion/speaker fusion; no v0.8–v1.0.
+
 ## 0.7.1 — 30 Desember 2026 — External STT & provider foundation
 - Deepgram Nova-3 dan ElevenLabs Scribe v3: fixed HTTPS batch API, FLAC mono 16kHz audio-only, word timestamps, speaker labels, normalisasi cue/validation.
 - Provider selector dan status configured pada Subtitle dan Auto clipping, fresh transcription, explicit cloud fallback satu kali, tanpa same-provider retry. Whisper/SRT/legacy request tetap bekerja. No key input frontend; environment-only.

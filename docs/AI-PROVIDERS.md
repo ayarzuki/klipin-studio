@@ -1,6 +1,6 @@
 # External speech-to-text — v0.7.1
 
-**Keputusan 30 Desember 2026 (Aulya):** Deepgram + ElevenLabs untuk transkripsi batch podcast/video; Whisper lokal dan import SRT dipertahankan. LLM OpenCode Go/DeepSeek + Vercel Token Pass + Hermes direncanakan pada patch berikutnya, belum terintegrasi.
+**Keputusan 30 Desember 2026 (Aulya):** Deepgram + ElevenLabs untuk transkripsi batch podcast/video; Whisper lokal dan import SRT dipertahankan. LLM OpenCode Go/DeepSeek + Vercel Token Pass melalui Hermes diimplementasikan pada v0.7.2; lihat [HERMES-DIRECTOR.md](HERMES-DIRECTOR.md). Bagian ini khusus STT dan tetap berlaku.
 
 ## Konfigurasi (server, bukan browser)
 

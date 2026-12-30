@@ -14,7 +14,8 @@ import zipfile
 import io
 from .intelligence import configured_model, semantic_rank, crop_keyframes, crop_expression
 from .automation import transcript_candidates, signal_candidates, plan_motion
-from .editorial import rank_editorial, embedding_supported
+from .editorial import rank_editorial, embedding_supported, director_candidates
+from .providers import hermes
 from .speaker import active_speaker_keyframes
 from .landmarks import smart_speaker_keyframes, landmark_supported
 from .captions import group_words
@@ -213,7 +214,7 @@ class AutoRequest(TranscribeRequest):
     wordHighlight: bool = True
     brand: str = Field(default="KLIPIN", max_length=50)
     titleOverlay: bool = False
-    rankingMode: Literal["smart","editorial","ollama"] = "smart"
+    rankingMode: Literal["smart","editorial","ollama","hermes"] = "smart"
     framingMode: Literal["speaker","light","face"] = "speaker"
     graphicsMode: Literal["cinematic","editorial","overlay"] = "cinematic"
     captionGroup: Literal["standard","punch"] = "punch"
@@ -406,13 +407,13 @@ def default_runtime():
     return Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local" / "share"))) / "klipin-studio"
 
 
-def create_app(data_dir: Path | None = None, *, stt_transport=None) -> FastAPI:
+def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_transport=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app):
         yield
         manager.shutdown()
 
-    app = FastAPI(title="Klipin Local Worker", version="0.7.1", docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
+    app = FastAPI(title="Klipin Local Worker", version="0.7.2", docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
     runtime = Path(data_dir or os.environ.get("KLIPIN_DATA_DIR") or default_runtime()).resolve()
     media_dir, export_dir, work_dir = [runtime / name for name in ("media", "exports", "jobs")]
@@ -479,7 +480,8 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None) -> FastAPI:
                 "asr_available": providers["local"]["configured"],
                 "stt_available": any(p["configured"] for p in providers.values()),
                 "stt_providers": providers, "stt_default_provider": default_provider(),
-                "mode": "local", "version": "0.7.1", "auto_pipeline": True, "embedding_supported": embedding_supported(), "speaker_estimation": True, "landmark_available": landmark_supported(), "personal_local": True, "vision_available": importlib.util.find_spec("cv2") is not None, "semantic_configured": bool(configured_model()), "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
+                "hermes": hermes.status(),
+                "mode": "local", "version": "0.7.2", "auto_pipeline": True, "embedding_supported": embedding_supported(), "speaker_estimation": True, "landmark_available": landmark_supported(), "personal_local": True, "vision_available": importlib.util.find_spec("cv2") is not None, "semantic_configured": bool(configured_model()), "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
                 "max_clip_seconds": MAX_CLIP_SECONDS}
 
     @app.post("/api/upload")
@@ -853,10 +855,12 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None) -> FastAPI:
             raise HTTPException(400, "Video ini tidak memiliki track audio.")
         if (settings.transcriptMode == "fresh" or (settings.transcriptMode == "auto" and not settings.captions)) and metadata["has_audio"]:
             validate_external(settings)
+        if settings.rankingMode == "hermes" and settings.transcriptMode != "audio" and not hermes.configured():
+            raise HTTPException(503, "Hermes Director belum dikonfigurasi di server.")
         return {'job_id':submit_job("auto",media_id,settings,metadata["name"])}
 
     def auto_task(job_id,path,metadata,settings):
-        warnings=[]; cues=[]; transcript_method='none'; stt_info=None
+        warnings=[]; cues=[]; transcript_method='none'; stt_info=None; director_info=None
         duration=metadata['duration']
         saved=manager.load_checkpoint(job_id,"transcript")
         if saved is not None:
@@ -887,10 +891,28 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None) -> FastAPI:
         saved=manager.load_checkpoint(job_id,"candidates")
         if saved is not None:
             candidates,warnings=saved["candidates"],saved["warnings"]
+            director_info=saved.get("director")
         else:
             candidates=[]
-            if cues:
-                candidates,rank_method,rank_warnings=rank_editorial(cues,duration,settings.targetDuration,settings.maxClips,settings.rankingMode,runtime/'models'/'embeddings',lambda m:update_job(job_id,progress=35,message=m),settings.focus)
+            if settings.rankingMode == "hermes":
+                pool=director_candidates(cues,duration,settings.targetDuration,settings.maxClips,settings.focus) if cues else []
+                if pool:
+                    update_job(job_id,progress=36,message="Hermes Director · memeriksa profil lokal")
+                    try:
+                        candidates,director_info=hermes.direct(pool,settings.maxClips,settings.focus,settings.targetDuration,job_id,
+                            check=lambda:manager.check(job_id),
+                            load=lambda name:manager.load_checkpoint(job_id,name),
+                            save=lambda name,value:manager.checkpoint(job_id,name,value),
+                            progress=lambda message:update_job(job_id,progress=37,message=message),
+                            transport=hermes_transport)
+                    except hermes.DirectorError as exc:
+                        director_info=hermes.audit("local_fallback",len(pool),error_code=exc.code)
+                        warnings.append(str(exc)+" Menggunakan editorial lokal; tidak ada retry AI otomatis.")
+                else:
+                    director_info=hermes.audit("skipped",error_code="no_candidates")
+                    warnings.append("Hermes dilewati: tidak ada kandidat berbatas transkrip.")
+            if cues and not candidates:
+                candidates,rank_method,rank_warnings=rank_editorial(cues,duration,settings.targetDuration,settings.maxClips,"editorial" if settings.rankingMode=="hermes" else settings.rankingMode,runtime/'models'/'embeddings',lambda m:update_job(job_id,progress=35,message=m),settings.focus)
                 warnings.extend(rank_warnings)
             if not candidates:
                 if cues: warnings.append('Cue terlalu pendek atau tidak sesuai target; memakai pembagian sinyal/waktu.')
@@ -906,7 +928,7 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None) -> FastAPI:
                     except RuntimeError as exc: warnings.append(str(exc))
                 else:warnings.append('Ollama tidak dikonfigurasi; menggunakan editorial berbasis teks.')
             candidates=candidates[:settings.maxClips]
-            manager.checkpoint(job_id,"candidates",{"candidates":candidates,"warnings":warnings})
+            manager.checkpoint(job_id,"candidates",{"candidates":candidates,"warnings":warnings,"director":director_info})
         has_vision=importlib.util.find_spec('cv2') is not None
         if settings.faceTracking and not has_vision: warnings.append('OpenCV belum terpasang; framing tengah otomatis.')
         clips=[]; render_requests=[]
@@ -943,7 +965,7 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None) -> FastAPI:
         export=None
         if settings.render:
             export=batch_task(job_id,path,metadata,render_requests,base=68,span=30,delivery=settings.deliveryPackage)
-        return {'clips':clips,'captions':cues,'transcript_method':transcript_method,'stt':stt_info,'clipping_method':clips[0]['method'] if clips else 'none','warnings':list(dict.fromkeys(warnings)),'export':export}
+        return {'clips':clips,'captions':cues,'transcript_method':transcript_method,'stt':stt_info,'director':director_info,'clipping_method':clips[0]['method'] if clips else 'none','warnings':list(dict.fromkeys(warnings)),'export':export}
 
     def dispatch(job_id, request):
         kind=request["kind"]; values=request["settings"]

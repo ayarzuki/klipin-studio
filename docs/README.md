@@ -15,6 +15,8 @@ Folder ini adalah memori teknis proyek. Dibaca oleh manusia maupun model AI sebe
 | [SMART-ENGINE.md](SMART-ENGINE.md) | Model embedding, AV speaker, motion editorial, contract dan batas |
 | [PERSONAL-WORKFLOW.md](PERSONAL-WORKFLOW.md) | Antrean, pustaka, ekspor dan langkah pemakaian pribadi |
 | [AI-PROVIDERS.md](AI-PROVIDERS.md) | Setup Deepgram/ElevenLabs, contract, fallback, privacy dan live QA |
+| [HERMES-DIRECTOR.md](HERMES-DIRECTOR.md) | Setup profil, route, security, kontrak plan, live preflight |
+| [QA-REPORT-v0.7.1.md](QA-REPORT-v0.7.1.md) | Arsip QA STT |
 | [QA-REPORT-v0.7.md](QA-REPORT-v0.7.md) | Arsip QA baseline v0.7.0 |
 | [QA-REPORT.md](QA-REPORT.md) | Bukti hasil uji terbaru, kondisi environment dan keterbatasan |
 | [QA-REPORT-v0.6.md](QA-REPORT-v0.6.md) | Arsip QA 0.6 |

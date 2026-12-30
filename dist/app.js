@@ -302,6 +302,7 @@ function showAutoResult(result) {
   };
   const methods = {
     semantic: "LLM editorial",
+    hermes: "Hermes AI Director",
     embedding: "AI embedding multilingual",
     editorial: "Editorial kontekstual",
     transcript: "aturan isi transkrip",
@@ -322,6 +323,16 @@ function showAutoResult(result) {
     : `${result.clips.length} rencana klip`;
   $("autoStatusDetail").textContent =
     `${choices[result.transcript_method] || "Transkrip"} · ${methods[result.clipping_method] || "clipping"} · ${result.clips.filter(c=>c.tracking?.vision_method==="mediapipe-landmark").length} klip neural landmark · ${av} klip dengan bukti speaker AV · ${switches} pergantian estimasi · ${detected} klip dengan wajah · ${cards} motion cards`;
+  const director=result.director;
+  if(director?.status==="ok"){
+    const route=director.provider==="opencode-go"?"OpenCode Go":director.provider==="ai-gateway"?"Vercel AI Gateway":"Provider tidak diketahui";
+    $("autoStatusDetail").textContent += ` · ${route} / ${director.model}${director.fallback_used?" (rute cadangan)":""} · ${director.candidate_count} kandidat`;
+    if(Number.isInteger(director.usage?.total_tokens)) $("autoStatusDetail").textContent += ` · ${director.usage.total_tokens.toLocaleString("id-ID")} token (laporan Hermes)`;
+  } else if(director?.status==="local_fallback") {
+    $("autoStatusDetail").textContent += " · Hermes gagal → editorial lokal";
+  } else if(director?.status==="skipped") {
+    $("autoStatusDetail").textContent += " · Hermes dilewati";
+  }
   $("autoWarnings").textContent = result.warnings?.join(" ") || "";
   $("autoWarnings").hidden = !result.warnings?.length;
   $("downloadAuto").hidden = !result.export;
@@ -1120,6 +1131,19 @@ async function rank() {
   toast("Usulan dinilai oleh model lokal.", "success");
 }
 $("transcribeAI").onclick = () => task("Transkripsi AI", transcribe);
+function syncDirectorControls(){
+  const enabled=health.hermes?.configured===true;
+  const select=$("autoRankMode");
+  select.querySelector('option[value="hermes"]').disabled=!enabled;
+  if(select.value==="hermes"&&!enabled) select.value="editorial";
+  $("directorBadge").textContent=enabled?"Dikonfigurasi · belum diuji":"Belum dikonfigurasi";
+  $("directorBadge").classList.toggle("ready",enabled);
+  $("directorStatus").textContent=select.value==="hermes"
+    ? "Memilih Hermes mengizinkan kutipan kandidat transkrip dan topik dikirim ke provider LLM. Model utama/cadangan diatur pada profil Hermes; biaya/kuota mungkin berlaku. Jika gagal, editorial lokal dipakai. Video dan audio tidak dikirim oleh Director."
+    : enabled ? "Pilih Hermes Director untuk memakai rute eksternal. Seleksi lokal tidak mengirim kutipan ke Hermes."
+    : "Atur profil klipin-director dan key server sesuai docs/HERMES-DIRECTOR.md. Seleksi lokal tetap tersedia.";
+}
+$("autoRankMode").addEventListener("change",syncDirectorControls);
 $("autoAnalyze").onclick = () => {
   $("autoDuration").value = String(
     [15, 30, 45, 60, 90].includes(target) ? target : 30,
@@ -1134,6 +1158,7 @@ $("autoAnalyze").onclick = () => {
   $("autoRankMode").querySelector('option[value="ollama"]').disabled = !health.semantic_configured;
   if ($("autoRankMode").value === "ollama" && !health.semantic_configured) $("autoRankMode").value = "smart";
   syncSttControls();
+  syncDirectorControls();
   $("autoRuntime").textContent =
     `Landmark: ${health.landmark_available ? "paket neural siap (model ±3,7 MB)" : health.vision_available ? "Haar ringan" : "belum terpasang"} · embedding multilingual: ${health.embedding_supported ? "paket siap; unduhan model pertama ±127 MB" : "fallback editorial"}. Active speaker visual adalah estimasi; speaker ID dari STT tidak mengidentifikasi wajah.`;
   $("autoFormat").textContent = `Format ${state.aspect}`;
@@ -1148,6 +1173,10 @@ $("startAuto").onclick = () => {
   const needsStt=mode==="fresh" || (mode==="auto" && !state.captions.length);
   if(needsStt && $("autoProvider").value!=="local" && !sttConfigured($("autoProvider").value)){
     toast("Provider cloud belum dikonfigurasi. Atur API key server atau pilih mode lain.","error");
+    return;
+  }
+  if($("autoRankMode").value==="hermes" && health.hermes?.configured!==true){
+    toast("Hermes belum dikonfigurasi. Pilih seleksi lokal atau atur profil server.","error");
     return;
   }
   const settings = {
@@ -1713,7 +1742,7 @@ async function checkHealth() {
   updateActions();
 }
 // Local workflow. The portable editor still works without a local worker.
-const localReady=()=>["0.7.0","0.7.1"].includes(health.version)&&health.mode==="local";
+const localReady=()=>["0.7.0","0.7.1","0.7.2"].includes(health.version)&&health.mode==="local";
 const jobLabels={auto:"Auto clipping",transcribe:"Transkripsi",rank:"Seleksi klip",track:"Framing",render:"Render MP4",batch:"Batch ekspor"};
 const jobStatuses={queued:"Antrean",running:"Berjalan",cancelling:"Membatalkan",cancelled:"Dibatalkan",interrupted:"Terhenti",done:"Selesai",error:"Gagal"};
 const runningJob=j=>["queued","running","cancelling"].includes(j.status);

@@ -1,4 +1,4 @@
-# Auto pipeline v0.7.1 (AI inti v0.6)
+# Auto pipeline v0.7.2 (AI inti v0.6)
 
 **Checkpoint: 30 Desember 2026 — mesin lokal + opt-in cloud STT, alpha.** Jalur otomatis sudah diuji dengan video referensi aktual serta demo. Jangan menyamakan model yang mampu menghasilkan output dengan akurasi editorial produksi.
 
@@ -47,3 +47,7 @@ QA mencetak jumlah cue, words, face samples dan jenis scene, tidak mencetak isi 
 
 ## v0.7.1 external STT
 `providerFallback` hanya untuk Deepgram ↔ ElevenLabs; berbeda dari allowFallback audio/time. Mode auto reuse caption, fresh abaikan caption lama. Normalisasi word timing dan label speaker anonim; ASR checkpoint dipakai ulang untuk resume. Auto result stt metadata, actual transcript_method, warnings. Jika source tanpa audio fresh error. Model lokal opsional, cloud memerlukan key env. Detail contract, safe fallback policy dan live-QA di [AI-PROVIDERS.md](AI-PROVIDERS.md).
+
+
+## v0.7.2 Hermes Director
+Pilih rankingMode=hermes secara eksplisit. Setelah transcript checkpoint, pilih max24 alternatif lokal; Hermes hanya memberi pilihan ID, integer editorial score, reason enum. Strict validation dan provider/model allowlist dari runtime; no overlapping/forged ranges, no model-generated titles. Jika gagal, fallback editorial lokal dengan warning. Checkpoint hermes-run mencegah submit ulang pada resume, candidates menyimpan rencana final dan audit. Tidak memanggil Hermes tanpa kandidat transkrip, dan default legacy tetap lokal. Framing, motion dan MP4/SRT/TXT/manifest tidak berubah. Setup dan batas di HERMES-DIRECTOR.md.

@@ -203,3 +203,33 @@ def rank_editorial(cues,duration,target,limit,mode,cache_dir,progress=lambda *ar
         item=pool[i]
         result.append({k:v for k,v in item.items() if not k.startswith('_')})
     return result,method,warnings
+
+
+def director_candidates(cues, duration, target, limit, focus=""):
+    """Bounded alternatives for external editorial selection; no model download.
+
+    Preserve representation across source time buckets, then fill by local
+    editorial priority. The director may only select existing cue-bound IDs.
+    """
+    pool = _candidate_pool(cues, duration, target, max(limit, 4))
+    if not pool:
+        return []
+    focus_terms = set(words(focus))
+    if focus_terms:
+        for item in pool:
+            relevance = len(item['_terms'] & focus_terms) / len(focus_terms)
+            item['_base'] = .7 * item['_base'] + .3 * relevance
+            item['editorial']['focus'] = round(relevance * 100)
+    ordered = sorted(pool, key=lambda c: (-c['_base'], c['start'], c['id']))
+    chosen = []
+    buckets = set()
+    # Top candidate from each of up to twelve time bins before filling.
+    width = max(target, duration / 12)
+    for item in ordered:
+        bucket = int(item['start'] / width)
+        if bucket not in buckets and len(chosen) < 12:
+            chosen.append(item)
+            buckets.add(bucket)
+    ids = {c['id'] for c in chosen}
+    chosen.extend(c for c in ordered if c['id'] not in ids)
+    return [{k:v for k,v in c.items() if not k.startswith('_')} for c in chosen[:24]]

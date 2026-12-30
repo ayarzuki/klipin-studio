@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+const source=fs.readFileSync(new URL("../dist/app.js",import.meta.url),"utf8");
+const html=fs.readFileSync(new URL("../dist/index.html",import.meta.url),"utf8");
+const begin=source.indexOf("function syncDirectorControls()");
+const end=source.indexOf('$("autoRankMode").addEventListener',begin);
+assert.ok(begin>=0&&end>begin);
+const option={disabled:false};
+const controls={autoRankMode:{value:"hermes",querySelector:()=>option},
+  directorBadge:{textContent:"",classList:{toggle() {}}},directorStatus:{textContent:""}};
+Object.keys(controls).forEach(id=>assert.match(html,new RegExp('id="'+id+'"')));
+const health={hermes:{configured:false}};
+const ctx=vm.createContext({health,$:id=>controls[id]});
+vm.runInContext(source.slice(begin,end),ctx);
+const sync=()=>vm.runInContext("syncDirectorControls()",ctx);
+sync();
+assert.equal(option.disabled,true);
+assert.equal(controls.autoRankMode.value,"editorial");
+health.hermes.configured=true;sync();
+assert.equal(option.disabled,false);
+assert.match(controls.directorBadge.textContent,/belum diuji/);
+controls.autoRankMode.value="hermes";sync();
+assert.match(controls.directorStatus.textContent,/kutipan kandidat transkrip/);
+assert.match(controls.directorStatus.textContent,/kuota/);
+assert.match(source,/rankingMode: \$\("autoRankMode"\).value/);
+assert.match(source,/director.fallback_used/);
+console.log("v0.7.2: Hermes opt-in, status and route display (DOM double) passed.");

@@ -1,0 +1,36 @@
+# Template for a NEW, dedicated Hermes profile klipin-director.
+# Do not overwrite an existing profile or copy your personal agent's tools.
+# Read docs/HERMES-DIRECTOR.md before enabling.
+model:
+  provider: opencode-go
+  default: deepseek-v4.1-flash
+
+fallback_providers:
+  - provider: ai-gateway
+    model: deepseek/deepseek-v4.1-flash-1214
+
+agent:
+  max_turns: 2
+  api_max_retries: 0
+  auto_recovery_cycles: 0
+  offline_wait_minutes: 0
+
+# Explicit empty list (not omitted): no API server tools.
+platform_toolsets:
+  api_server: []
+
+mcp_servers: {}
+memory:
+  memory_enabled: false
+  user_profile_enabled: false
+auxiliary:
+  title_generation:
+    enabled: false
+
+gateway:
+  api_server:
+    enabled: true
+    host: 127.0.0.1
+    port: 8642
+    model_name: klipin-director
+    max_concurrent_runs: 1

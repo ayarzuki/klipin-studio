@@ -3904,3 +3904,11 @@ select:focus-visible {
 .stt-toggle:has(input:disabled) { opacity: .65; }
 .transcript-toolbar select { max-width: 100%; min-width: 0; }
 #aiProvider, #autoProvider { min-width: 0; }
+
+/* v0.7.2: director routing, availability and explicit data disclosure. */
+.director-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}
+.director-badge{font-size:10px;padding:4px 8px;border:1px solid #48434b;border-radius:999px;color:#b3aeb8}
+.director-badge.ready{color:#90d5b8;border-color:#39574c}
+.director-route{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0 6px;font-size:11px}
+.director-route span:not(.director-arrow){border:1px solid #423e46;background:#25232a;padding:5px 8px;border-radius:6px}
+.director-arrow{color:#d28e83}

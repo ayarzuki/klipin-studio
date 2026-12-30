@@ -92,7 +92,7 @@ Whisper faster-whisper CPU int8, VAD, word timing; bobot download saat eksplisit
 
 ## Pilihan desain
 
-Tanpa Node build step supaya mudah dipakai di laptop dan statically hostable. Python worker dipisah karena FFmpeg/ASR butuh proses yang lebih berat daripada web Worker hosting. Backend rentang dan file diperiksa oleh Pydantic/FFprobe. Mode pribadi tanpa akun/auth/billing. Guard lokal bukan autentikasi; jangan expose server ke jaringan. v0.7.1 menyediakan adapter cloud STT, tidak mengubah ranking LLM. Hermes, VPS dan direct external LLM masih rencana.
+Tanpa Node build step supaya mudah dipakai di laptop dan statically hostable. Python worker dipisah karena FFmpeg/ASR butuh proses yang lebih berat daripada web Worker hosting. Backend rentang dan file diperiksa oleh Pydantic/FFprobe. Mode pribadi tanpa akun/auth/billing. Guard lokal bukan autentikasi; jangan expose server ke jaringan. v0.7.1 menyediakan adapter cloud STT, tidak mengubah ranking LLM. v0.7.2 menambah Hermes Director via loopback Runs API; provider LLM dikelola Hermes, bukan direct API dari worker. VPS masih rencana.
 
 ## Contract tambahan 0.5
 
@@ -117,3 +117,10 @@ RankingMode, framingMode dan graphicsMode di AutoRequest; MotionCard.layout opti
 - `Word.speaker` dan `Caption.speaker` opsional (speaker_N); ASR cloud result punya speaker_segments dan attempts; Auto result stt metadata + transcript_method actual. ID audio tidak sama dengan ID visual. Health status configured saja.
 - Fixed HTTPS endpoints, audio-only FLAC, response limit dan sanitized errors; no same-provider retry, no fallback to cloud from local, explicit cloud failover. Keys env server, no secrets in journals/front end. Privacy/timeout/cost/cancel: AI-PROVIDERS.md.
 - ASR checkpoint reuse menghindari pemanggilan lagi setelah commit; crash sebelum commit bisa menagih jika retry. UI browser-only tetap jalan tanpa cloud. Render, draft schema7, local worker dan guard tidak berubah.
+
+
+## Contract v0.7.2 — Hermes Director
+- `backend/providers/hermes.py`: authenticated fixed-loopback client, preflight alias/tools, bounded excerpt input, one admission per job, status polling, stop best effort, strict plan parser dan audit structured provider/model yang dilaporkan Hermes. `backend/editorial.py` menyiapkan candidate pool (24, cue-bounded).
+- AutoRequest menerima rankingMode=hermes (legacy smart). `hermes-run` checkpoint intent/run_id, `candidates` checkpoint canonical original candidate info + director audit. Resume candidates tidak memanggil LLM lagi; missing run ID setelah submit intent tidak re-submit. Result director null pada jalur non-Hermes. Jobs tetap satu worker.
+- `config/hermes/` template profile baru dengan OpenCode Go dan Vercel Token Pass, tanpa alat, max_turns/retry budget; `scripts/qa_hermes.py` read-only preflight dan synthetic opt-in live QA. Health configured bukan connected.
+- Isolasi OS user dan tidak ada MCP/plugins/skill/akses file tetap tanggung jawab setup. Preflight advertised toolsets bukan sandbox. Tidak menambah app auth atau public listener. Lihat HERMES-DIRECTOR.md.
