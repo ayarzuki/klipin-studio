@@ -1,9 +1,9 @@
 {
   "name": "klipin-studio",
-  "version": "0.7.4",
+  "version": "0.7.4+podcast.1",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/engine_test.mjs && node tests/stt_ui_test.mjs && node tests/hermes_ui_test.mjs"
+    "test": "node tests/engine_test.mjs && node tests/stt_ui_test.mjs && node tests/hermes_ui_test.mjs && node tests/podcast_ui_test.mjs"
   }
 }

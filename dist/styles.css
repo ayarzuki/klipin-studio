@@ -3736,29 +3736,21 @@ select:focus-visible {
 .auto-dialog .dialog-heading h2 {
   font-size: 24px;
 }
-.auto-stages {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 6px 0 20px;
+.podcast-options {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;
+  border:0; padding:0; margin:0; min-width:0;
 }
-.auto-stages > div {
-  background: #232a32;
-  border: 1px solid #39424c;
-  border-radius: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 13px 4px 10px;
-  gap: 7px;
-  font-size: 11px;
-  color: #d6dae0;
+.podcast-options legend {font-size:12px; color:#bac5d2; padding:0 0 8px}
+.podcast-options label {
+  display:block; cursor:pointer; padding:12px 10px; background:#232a32;
+  border:1px solid #414a56; border-radius:12px; font-size:12px;
 }
-.auto-stages svg {
-  width: 21px;
-  height: 21px;
-  color: #ff986f;
-}
+.podcast-options label:has(:checked) {border-color:#ff986f; background:#392e2b; color:#ffae8c}
+.podcast-options label:hover {border-color:#ffb091}
+.podcast-options input,.podcast-opening input {accent-color:#ff986f; margin:0 6px 0 0; vertical-align:middle}
+.podcast-options small,.podcast-opening small {display:block; color:#bec6cf; font-size:11px; line-height:1.45; margin-top:5px}
+.podcast-opening {display:flex; gap:4px; align-items:flex-start; margin:14px 0 19px; font-size:13px;cursor:pointer}
+.podcast-opening input {margin-top:2px}
 .auto-settings {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3819,13 +3811,9 @@ select:focus-visible {
     padding: 8px 4px;
     font-size: 12px;
   }
-  .auto-stages {
-    gap: 5px;
-  }
-  .auto-stages > div {
-    padding: 9px 2px;
-    font-size: 10px;
-  }
+  .podcast-options {grid-template-columns:1fr; gap:5px}
+  .podcast-options label {padding:8px 10px}
+  .podcast-options small {margin:2px 0 0 20px}
   .auto-dialog .dialog-heading h2 {
     font-size: 20px;
   }

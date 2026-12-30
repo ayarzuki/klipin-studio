@@ -144,7 +144,7 @@ class ExternalSTTTests(unittest.TestCase):
     def test_health_keys_not_exposed_or_cloud_on_legacy(self):
         with self.client() as c:
             h = c.get("/api/health").json()
-            self.assertEqual(h["version"], "0.7.4")
+            self.assertEqual(h["version"], "0.7.4+podcast.1")
             self.assertTrue(h["stt_providers"]["deepgram"]["configured"])
             self.assertTrue(h["stt_providers"]["elevenlabs"]["configured"])
             self.assertEqual(h["stt_default_provider"], "deepgram")

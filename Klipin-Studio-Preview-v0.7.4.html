@@ -3748,29 +3748,21 @@ select:focus-visible {
 .auto-dialog .dialog-heading h2 {
   font-size: 24px;
 }
-.auto-stages {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 6px 0 20px;
+.podcast-options {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;
+  border:0; padding:0; margin:0; min-width:0;
 }
-.auto-stages > div {
-  background: #232a32;
-  border: 1px solid #39424c;
-  border-radius: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 13px 4px 10px;
-  gap: 7px;
-  font-size: 11px;
-  color: #d6dae0;
+.podcast-options legend {font-size:12px; color:#bac5d2; padding:0 0 8px}
+.podcast-options label {
+  display:block; cursor:pointer; padding:12px 10px; background:#232a32;
+  border:1px solid #414a56; border-radius:12px; font-size:12px;
 }
-.auto-stages svg {
-  width: 21px;
-  height: 21px;
-  color: #ff986f;
-}
+.podcast-options label:has(:checked) {border-color:#ff986f; background:#392e2b; color:#ffae8c}
+.podcast-options label:hover {border-color:#ffb091}
+.podcast-options input,.podcast-opening input {accent-color:#ff986f; margin:0 6px 0 0; vertical-align:middle}
+.podcast-options small,.podcast-opening small {display:block; color:#bec6cf; font-size:11px; line-height:1.45; margin-top:5px}
+.podcast-opening {display:flex; gap:4px; align-items:flex-start; margin:14px 0 19px; font-size:13px;cursor:pointer}
+.podcast-opening input {margin-top:2px}
 .auto-settings {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3831,13 +3823,9 @@ select:focus-visible {
     padding: 8px 4px;
     font-size: 12px;
   }
-  .auto-stages {
-    gap: 5px;
-  }
-  .auto-stages > div {
-    padding: 9px 2px;
-    font-size: 10px;
-  }
+  .podcast-options {grid-template-columns:1fr; gap:5px}
+  .podcast-options label {padding:8px 10px}
+  .podcast-options small {margin:2px 0 0 20px}
   .auto-dialog .dialog-heading h2 {
     font-size: 20px;
   }
@@ -4055,7 +4043,7 @@ select:focus-visible {
         </div>
         <p>Videomu tetap milikmu.</p>
         <span>Pengeditan browser dilakukan di perangkat ini.</span>
-        <div class="version-label">KLIPIN STUDIO <span>v0.7.4</span></div>
+        <div class="version-label">KLIPIN STUDIO <span>v0.7.4+podcast.1</span></div>
       </div>
     </aside>
 
@@ -4473,7 +4461,7 @@ select:focus-visible {
                   id="clipTitle"
                   maxlength="100"
                   placeholder="Beri cerita ini sebuah judul"
-                /><label for="resolutionSelect">Resolusi</label
+                /><label class="word-toggle"><input type="checkbox" id="openingToggle" /> Foto dan judul hanya di pembuka</label><label for="resolutionSelect">Resolusi</label
                 ><select id="resolutionSelect">
                   <option value="360">360p (hemat)</option>
                   <option value="720" selected>720p</option>
@@ -4483,7 +4471,7 @@ select:focus-visible {
                   type="text"
                   id="brandInput"
                   maxlength="32"
-                  value="KLIPIN"
+                  value=""
                   placeholder="Nama brand kamu"
                 />
                 <span id="presetStatus" class="setting-help">Preset pribadi disimpan hanya di browser ini.</span>
@@ -4741,20 +4729,18 @@ select:focus-visible {
           <svg><use href="#i-close" /></svg>
         </button>
       </div>
-      <div class="auto-stages">
-        <div>
-          <svg><use href="#i-caption" /></svg><span>Transkrip</span>
-        </div>
-        <div>
-          <svg><use href="#i-cut" /></svg><span>Clipping</span>
-        </div>
-        <div>
-          <svg><use href="#i-studio" /></svg><span>Framing</span>
-        </div>
-        <div>
-          <svg><use href="#i-motion" /></svg><span>Motion</span>
-        </div>
-      </div>
+      <fieldset class="podcast-options">
+        <legend>Preset podcast</legend>
+        <label><input type="radio" name="podcastPreset" value="clean" checked />
+          <strong>Clean Podcast</strong><small>Wajah dan subtitle tanpa grafik atau brand.</small></label>
+        <label><input type="radio" name="podcastPreset" value="cinematic" />
+          <strong>Cinematic Podcast</strong><small>Animasi layar penuh sesuai topik ucapan.</small></label>
+        <label><input type="radio" name="podcastPreset" value="hybrid" />
+          <strong>Smart Hybrid</strong><small>Grafik ringkas hanya untuk angka dan perbandingan.</small></label>
+      </fieldset>
+      <label class="podcast-opening"><input type="checkbox" id="autoTitle" checked />
+        <span>Foto dan judul hook otomatis<small>Hingga 2 detik dari awal klip. Audio dan subtitle tetap berjalan.</small></span>
+      </label>
       <div class="auto-settings">
         <label
           >Sumber transkrip<select id="autoTranscript">
@@ -4823,6 +4809,7 @@ select:focus-visible {
         <label>Gaya motion<select id="autoGraphicsMode">
           <option value="cinematic">Cinematic · kinetic visual</option><option value="editorial">Editorial · cutaway animasi</option>
           <option value="overlay">Overlay · pertahankan video</option>
+          <option value="compact" disabled>Panel angka ringkas</option>
         </select></label>
         <label class="layer-wide" for="autoFocus">Topik prioritas opsional<input id="autoFocus" maxlength="180" placeholder="Misalnya: investasi saham" /></label>
       </div>
@@ -4847,15 +4834,8 @@ select:focus-visible {
           ><input type="checkbox" id="autoGraphics" checked /><span
             >Motion graphics otomatis
             <small
-              >Angka, perbandingan, persentase, langkah, dan ilustrasi topik
-              dari transkrip</small
+               id="motionHint">Mengikuti preset podcast</small
             ></span
-          ></label
-        >
-        <label
-          ><input type="checkbox" id="autoTitle" /><span
-            >Judul hook pada video
-            <small>Opsional; subtitle tetap mengikuti ucapan</small></span
           ></label
         >
         <label
@@ -5716,6 +5696,65 @@ function coverCrop(vw,vh,ratio,zoom=1,x=.5,y=.5){
   const sw=Math.min(vw,vh*ratio)/z,sh=Math.min(vh,vw/ratio)/z;
   return {sw,sh,sx:(vw-sw)*clamp(x,0,1),sy:(vh-sh)*clamp(y,0,1)};
 }
+function openingWindow(state) {
+  const duration = state.openingEnabled ? Math.min(2, (state.end - state.start) / 3) : 0;
+  return { end: state.start + duration, sample: state.start + Math.min(.45, duration / 2) };
+}
+
+// Keep a single decoded frame per player outside JSON drafts. Never seek the audio player.
+const posters = new WeakMap();
+function posterFor(video, state, signal) {
+  const src = video.currentSrc || video.src;
+  const {sample} = openingWindow(state);
+  const old = posters.get(video);
+  if (old && old.src === src && old.sample === sample) return old;
+  const item = {src, sample, frame:null};
+  posters.set(video,item);
+  item.ready = (async () => {
+    const decoder = document.createElement("video");
+    decoder.muted = true;
+    decoder.preload = "auto";
+    try {
+      decoder.src = src;
+      await eventOnce(decoder,"loadedmetadata",20000,signal);
+      const seek = eventOnce(decoder,"seeked",20000,signal);
+      decoder.currentTime = sample;
+      await seek;
+      const frame = document.createElement("canvas");
+      frame.width = decoder.videoWidth;
+      frame.height = decoder.videoHeight;
+      frame.getContext("2d").drawImage(decoder,0,0);
+      item.frame = frame;
+    } finally {
+      decoder.removeAttribute("src");
+      decoder.load();
+    }
+  })();
+  return item;
+}
+
+function drawHook(ctx,title,w,h,margin) {
+  const limit = w < h ? 19 : 30;
+  const lines = [];
+  for (const word of cleanText(title).toUpperCase().split(/\s+/)) {
+    if (lines.length && lines.at(-1).length + word.length + 1 <= limit)
+      lines[lines.length-1] += " " + word;
+    else lines.push(word);
+  }
+  const fs = Math.min(w*.09,w*1.25/Math.max(1,...lines.map(l=>l.length)),h*.21/(lines.length*1.1));
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.font = `800 ${fs}px system-ui,sans-serif`;
+  ctx.shadowColor = "#08131f";
+  ctx.shadowBlur = fs*.13;
+  lines.forEach((line,i)=>{
+    ctx.fillStyle = i === lines.length-1 ? "#ffd152" : "#fff";
+    ctx.fillText(line,margin,h*.60-(lines.length-i)*fs*1.1,w-2*margin);
+  });
+  ctx.restore();
+}
+
 function drawFrame(ctx, video, state, time = video.currentTime || 0) {
   const { w, h } = dimensions(state);
   const canvas = ctx.canvas;
@@ -5728,6 +5767,9 @@ function drawFrame(ctx, video, state, time = video.currentTime || 0) {
   ctx.fillRect(0, 0, w, h);
   const vw = video.videoWidth,
     vh = video.videoHeight;
+  const opening = state.openingEnabled && time >= state.start && time < openingWindow(state).end;
+  const image = opening ? posters.get(video)?.frame || video : video;
+  const cropTime = opening ? openingWindow(state).sample : time;
   const ready = vw && vh && video.readyState >= 2;
   if (ready) {
     if (state.fit === "contain") {
@@ -5735,15 +5777,15 @@ function drawFrame(ctx, video, state, time = video.currentTime || 0) {
       ctx.fillRect(0, 0, w, h);
       const scale = Math.min(w / vw, h / vh);
       ctx.drawImage(
-        video,
+        image,
         (w - vw * scale) / 2,
         (h - vh * scale) / 2,
         vw * scale,
         vh * scale,
       );
     } else {
-      const {sx,sy,sw,sh}=coverCrop(vw,vh,w/h,state.zoom,cropAt(state.cropKeyframes,time,state.cropX),cropAt(state.cropKeyframes,time,state.cropY??.5,"y"));
-      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+      const {sx,sy,sw,sh}=coverCrop(vw,vh,w/h,state.zoom,cropAt(state.cropKeyframes,cropTime,state.cropX),cropAt(state.cropKeyframes,cropTime,state.cropY??.5,"y"));
+      ctx.drawImage(image, sx, sy, sw, sh, 0, 0, w, h);
     }
   } else {
     const grad = ctx.createLinearGradient(0, 0, w, h);
@@ -5777,7 +5819,11 @@ function drawFrame(ctx, video, state, time = video.currentTime || 0) {
     ctx.fillStyle = palette.accent;
     ctx.fillText("versi singkat.", w / 2, h * 0.43 + w * 0.12);
   }
-  const broll = (state.broll || []).find(
+  if (opening) {
+    ctx.fillStyle = "rgba(8,19,31,.37)";
+    ctx.fillRect(0,0,w,h);
+  }
+  const broll = !opening && (state.broll || []).find(
     (b) => time >= b.start && time < b.end && b.data,
   );
   if (broll) {
@@ -5794,7 +5840,7 @@ function drawFrame(ctx, video, state, time = video.currentTime || 0) {
     }
   }
   const card =
-    state.motionEnabled &&
+    !opening && state.motionEnabled &&
     (state.motionCards || []).find((c) => time >= c.start && time < c.end);
   if (card?.layout === "cinematic") drawCinematicScene(ctx,card,palette,w,h,time);
   else if (card?.layout === "editorial") {
@@ -5821,7 +5867,8 @@ function drawFrame(ctx, video, state, time = video.currentTime || 0) {
     ctx.fillStyle = "#fff";
     ctx.fillText(brand, margin + w * 0.025, h * 0.055 + w * 0.044);
   }
-  if (state.title) {
+  if (opening && state.title) drawHook(ctx,state.title,w,h,margin);
+  if (!state.openingEnabled && state.title) {
     ctx.textAlign = "left";
     ctx.font = `800 ${w * 0.062}px system-ui,sans-serif`;
     ctx.fillStyle = "#fff";
@@ -5834,6 +5881,21 @@ function drawFrame(ctx, video, state, time = video.currentTime || 0) {
   }
   if (["cinematic","editorial"].includes(card?.layout)) {
     // Full-frame scene already drawn; preserve brand and captions above it.
+  } else if (card?.layout === "compact") {
+    const text = card.value + (card.secondary ? "  /  " + card.secondary : "");
+    const height = Math.min(w,h)*.115, y=h*(state.brand?.trim() ? .12 : .06);
+    ctx.save();
+    ctx.globalAlpha = clamp(Math.min(time-card.start, card.end-time)/.14,0,1);
+    ctx.fillStyle = "#171c24";
+    ctx.fillRect(w*.08,y,w*.84,height);
+    ctx.fillStyle = palette.accent;
+    ctx.fillRect(w*.08,y,Math.max(3,w*.008),height);
+    ctx.fillStyle = "#fff";
+    ctx.font = `700 ${height*.5}px system-ui,sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text,w/2,y+height/2,w*.78);
+    ctx.restore();
   } else if (card?.kind === "concept") {
     const fade = clamp(
       Math.min((time - card.start) / 0.15, (card.end - time) / 0.15),
@@ -6089,7 +6151,18 @@ function createRenderer(canvas, video, getState) {
   let running = false,
     frame = 0,
     last = 0;
-  const render = () => drawFrame(ctx, video, getState());
+  let poster = null;
+  const render = () => {
+    const state = getState();
+    if (state.openingEnabled && video.readyState >= 2 && video.currentTime < openingWindow(state).end) {
+      const item = posterFor(video, state);
+      if (poster !== item) {
+        poster = item;
+        item.ready.then(() => { if (poster === item) render(); }).catch(() => {});
+      }
+    }
+    drawFrame(ctx, video, state);
+  };
   const tick = (now) => {
     if (!running) return;
     if (now - last >= 1000 / 30) {
@@ -6237,6 +6310,7 @@ async function exportVideo(
     }
     if (video.readyState < 2)
       await eventOnce(video, "loadeddata", 20000, signal);
+    if (config.openingEnabled) await posterFor(video,config,signal).ready;
     const audioSource = context.createMediaElementSource(video);
     const destination = context.createMediaStreamDestination();
     audioSource.connect(destination);
@@ -6355,7 +6429,7 @@ async function exportVideo(
   }
 }
 
-return {formatTime, parseSRT, toSRT, proposeClips, buildMotionCards, downloadBlob, loadBroll, cropAt, comparisonScale, percentageValue, groupCaptionWords, coverCrop, drawFrame, createRenderer, exportVideo};
+return {formatTime, parseSRT, toSRT, proposeClips, buildMotionCards, downloadBlob, loadBroll, cropAt, comparisonScale, percentageValue, groupCaptionWords, coverCrop, openingWindow, drawFrame, createRenderer, exportVideo};
 })();
 (()=>{
 const {
@@ -6380,13 +6454,16 @@ const presetKey="klipin-personal-preset-v1";
 function readPreset(){
   try {const p=JSON.parse(localStorage.getItem(presetKey)||"null");
     if(!p)return null;
-    return {brand:String(p.brand||"").slice(0,32),theme:["studio","bold","clean"].includes(p.theme)?p.theme:"studio",
+    return {podcastPreset:validPodcast(p.podcastPreset),brand:String(p.brand||"").slice(0,32),theme:["studio","bold","clean"].includes(p.theme)?p.theme:"studio",
       aspect:["9:16","1:1","16:9"].includes(p.aspect)?p.aspect:"9:16",width:[360,720,1080].includes(p.width)?p.width:720,
       captionGroup:p.captionGroup==="standard"?"standard":"punch",
       captionPosition:p.captionPosition==="standard"?"standard":"safe",renderProfile:["fast","balanced","quality"].includes(p.renderProfile)?p.renderProfile:"balanced",deliveryPackage:p.deliveryPackage!==false,
-      graphicsMode:["cinematic","editorial","overlay"].includes(p.graphicsMode)?p.graphicsMode:"cinematic",
+      graphicsMode:["cinematic","editorial","overlay","compact"].includes(p.graphicsMode)?p.graphicsMode:"cinematic",
       framingMode:["speaker","light","face"].includes(p.framingMode)?p.framingMode:"speaker"};
   }catch{return null;}
+}
+function validPodcast(value) {
+  return ["cinematic", "hybrid"].includes(value) ? value : "clean";
 }
 let controlDefaults = null;
 const fresh = () => ({
@@ -6401,6 +6478,8 @@ const fresh = () => ({
   renderProfile: "balanced",
   deliveryPackage: true,
   graphicsMode: "cinematic",
+  podcastPreset: "clean",
+  openingEnabled: false,
   framingMode: "speaker",
   cropKeyframes: [],
   trackingInfo: null,
@@ -6412,7 +6491,7 @@ const fresh = () => ({
   motionEnabled: true,
   motionCards: [],
   broll: [],
-  brand: "KLIPIN",
+  brand: "",
   title: "",
   width: 720,
   normalizeAudio: true,
@@ -6598,6 +6677,8 @@ function tracks() {
       .forEach((c) =>
         rangeBlock($("captionTrack"), c.start, c.end, "caption-block", c.text),
       );
+  if (state.openingEnabled)
+    rangeBlock($("motionTrack"), state.start, state.start + Math.min(2,(state.end-state.start)/3), "motion-block", "Foto pembuka");
   if (state.motionEnabled)
     state.motionCards.forEach((c) =>
       rangeBlock($("motionTrack"), c.start, c.end, "motion-block", c.value),
@@ -6629,6 +6710,7 @@ function saveMomentPlan() {
     start: state.start,
     end: state.end,
     overlayTitle: state.title,
+    openingEnabled: state.openingEnabled,
     cropKeyframes: structuredClone(state.cropKeyframes),
     tracking: structuredClone(state.trackingInfo),
     cropX: state.cropX,
@@ -6641,6 +6723,7 @@ function saveMomentPlan() {
 function activateMoment(c) {
   if (activeMoment !== c.id) saveMomentPlan();
   activeMoment = c.id;
+  state.openingEnabled = !!(c.automatic && c.openingEnabled);
   state.title = (c.automatic ? (c.overlayTitle ?? "") : c.title).slice(0, 100);
   state.cropKeyframes =
     c.aspect === state.aspect ? structuredClone(c.cropKeyframes || []) : [];
@@ -6898,6 +6981,7 @@ function sync() {
     ? `${video.videoWidth} × ${video.videoHeight} · ${formatTime(sourceDuration)}`
     : "Impor file dari perangkat";
   $("clipTitle").value = state.title;
+  $("openingToggle").checked = state.openingEnabled;
   $("brandInput").value = state.brand;
   $("fitMode").value = state.fit;
   $("cropX").value = Math.round(state.cropX * 100);
@@ -7125,7 +7209,7 @@ $("showSafeGuide").onchange=()=>sync();
 $("renderProfile").onchange=()=>{state.renderProfile=$("renderProfile").value;};
 $("deliveryPackage").onchange=()=>{state.deliveryPackage=$("deliveryPackage").checked;};
 $("savePreset").onclick=()=>{
-  try{localStorage.setItem(presetKey,JSON.stringify({brand:state.brand,theme:state.theme,aspect:state.aspect,width:state.width,captionGroup:state.captionGroup,captionPosition:state.captionPosition,renderProfile:state.renderProfile,deliveryPackage:state.deliveryPackage,graphicsMode:state.graphicsMode,framingMode:state.framingMode}));sync();toast("Preset pribadi tersimpan. Akan dipakai pada proyek baru.","success");}
+  try{localStorage.setItem(presetKey,JSON.stringify({podcastPreset:state.podcastPreset,brand:state.brand,theme:state.theme,aspect:state.aspect,width:state.width,captionGroup:state.captionGroup,captionPosition:state.captionPosition,renderProfile:state.renderProfile,deliveryPackage:state.deliveryPackage,graphicsMode:state.graphicsMode,framingMode:state.framingMode}));sync();toast("Preset pribadi tersimpan. Akan dipakai pada proyek baru.","success");}
   catch{toast("Preset gagal disimpan di browser.","error");}
 };
 $("applyPreset").onclick=()=>{
@@ -7175,6 +7259,10 @@ $("motionToggle").onchange = () => {
 $("wordHighlight").onchange = () => {
   state.wordHighlight = $("wordHighlight").checked;
   renderer.render();
+};
+$("openingToggle").onchange = () => {
+  state.openingEnabled = $("openingToggle").checked;
+  sync();
 };
 $("clipTitle").oninput = () => {
   state.title = $("clipTitle").value;
@@ -7521,6 +7609,22 @@ function syncDirectorControls(){
     : "Atur profil klipin-director dan key server sesuai docs/HERMES-DIRECTOR.md. Seleksi lokal tetap tersedia.";
 }
 $("autoRankMode").addEventListener("change",syncDirectorControls);
+function selectedPodcast() {
+  return validPodcast(document.querySelector('input[name="podcastPreset"]:checked')?.value);
+}
+function syncPodcast() {
+  const preset = selectedPodcast();
+  $("autoGraphics").disabled = preset === "clean";
+  $("autoGraphics").checked = preset !== "clean";
+  $("autoGraphicsMode").value = preset === "hybrid" ? "compact" : "cinematic";
+  $("autoGraphicsMode").disabled = preset !== "cinematic";
+  $("motionHint").textContent = {
+    clean: "Clean Podcast tidak memakai grafik.",
+    cinematic: "Angka, kutipan, langkah dan ilustrasi topik dari transkrip.",
+    hybrid: "Maksimal dua grafik angka, hingga 15% durasi klip.",
+  }[preset];
+}
+for (const option of all('input[name="podcastPreset"]')) option.onchange = syncPodcast;
 $("autoAnalyze").onclick = () => {
   $("autoDuration").value = String(
     [15, 30, 45, 60, 90].includes(target) ? target : 30,
@@ -7531,7 +7635,10 @@ $("autoAnalyze").onclick = () => {
   $("autoFramingMode").value=state.framingMode; $("autoGraphicsMode").value=state.graphicsMode;
   $("autoTrack").checked = health.vision_available;
   $("autoTrack").disabled = !health.vision_available;
-  $("autoGraphics").checked = state.motionEnabled;
+  for (const option of all('input[name="podcastPreset"]'))
+    option.checked = option.value === validPodcast(state.podcastPreset);
+  $("autoTitle").checked = true;
+  syncPodcast();
   $("autoRankMode").querySelector('option[value="ollama"]').disabled = !health.semantic_configured;
   if ($("autoRankMode").value === "ollama" && !health.semantic_configured) $("autoRankMode").value = "smart";
   syncSttControls();
@@ -7583,9 +7690,10 @@ $("startAuto").onclick = () => {
     wordHighlight: state.wordHighlight,
     allowFallback: $("autoFallback").checked,
     render: $("autoRender").checked,
-    titleOverlay: $("autoTitle").checked,
+    podcastPreset: selectedPodcast(),
+    openingEnabled: $("autoTitle").checked,
     normalizeAudio: $("normalizeAudio").checked,
-    brand: state.brand,
+    brand: selectedPodcast() === "clean" ? "" : state.brand,
   };
   close("autoDialog");
   task("Auto clipping", async () => {
@@ -7603,6 +7711,9 @@ $("startAuto").onclick = () => {
 };
 function applyAutoResult(result,settings){
   state.captions=result.captions||[];
+  state.podcastPreset=validPodcast(settings.podcastPreset);
+  state.normalizeAudio=settings.normalizeAudio!==false;
+  $("normalizeAudio").checked=state.normalizeAudio;
   state.motionEnabled=settings.motionEnabled;state.captionsEnabled=settings.captionsEnabled;
   state.wordHighlight=settings.wordHighlight;state.captionGroup=settings.captionGroup||"punch";
   state.captionPosition=settings.captionPosition||"standard";
@@ -7687,7 +7798,7 @@ function renderLayers(kind) {
       b.classList.add("layer-wide");
       row.append(a, b);
       const style=el("label", "layer-wide", "Layout"), pick=el("select");
-      for(const [value,label] of [["cinematic","Cinematic kinetic"],["editorial","Editorial cutaway"],["overlay","Overlay klasik"]]){
+      for(const [value,label] of [["cinematic","Cinematic kinetic"],["editorial","Editorial cutaway"],["overlay","Overlay klasik"],["compact","Panel angka ringkas"]]){
         const option=el("option","",label);option.value=value;pick.append(option);
       }
       pick.value=item.layout || "overlay";pick.onchange=()=>{item.layout=pick.value;sync();};style.append(pick);row.append(style);
@@ -7875,6 +7986,7 @@ $("batchExport").onclick = () =>
           start: c.start,
           end: c.end,
           title: c.automatic ? c.overlayTitle || "" : c.title.slice(0, 100),
+          openingEnabled: c.automatic && !!c.openingEnabled,
           clipName: c.title.slice(0,150),
           groundedDelivery: !!c.automatic,
           cropKeyframes:
@@ -7987,6 +8099,8 @@ function applyProject(p, sourceLoaded = false) {
     return;
   }
   state = { ...fresh(), ...p.state };
+  state.podcastPreset=validPodcast(state.podcastPreset);
+  state.openingEnabled=p.state.openingEnabled===true;
   state.title = String(state.title || "").slice(0, 100);
   state.brand = String(state.brand || "").slice(0, 32);
   state.fit = state.fit === "contain" ? "contain" : "cover";
@@ -7997,7 +8111,7 @@ function applyProject(p, sourceLoaded = false) {
   state.renderProfile=["fast","balanced","quality"].includes(state.renderProfile)?state.renderProfile:"balanced";
   state.captionGroup=p.schema<6?"standard":state.captionGroup==="standard"?"standard":"punch";
   state.framingMode=["speaker","light","face"].includes(state.framingMode)?state.framingMode:"speaker";
-  state.graphicsMode=["cinematic","editorial","overlay"].includes(state.graphicsMode)?state.graphicsMode:"cinematic";
+  state.graphicsMode=["cinematic","editorial","overlay","compact"].includes(state.graphicsMode)?state.graphicsMode:"cinematic";
   state.aspect = ["9:16", "1:1", "16:9"].includes(state.aspect)
     ? state.aspect
     : "9:16";
@@ -8117,7 +8231,7 @@ async function checkHealth() {
     el("span", "status-light"),
     document.createTextNode(health.ffmpeg ? "Mesin lokal" : "Mode browser"),
   );
-  if(health.version==="0.7.4"){try{const control=await api("/api/control");applyControlDefaults(control.settings);}catch{/* Existing workflow remains available. */}}
+  if(hasControl()){try{const control=await api("/api/control");applyControlDefaults(control.settings);}catch{/* Existing workflow remains available. */}}
   refreshJobBadge();
   $("modeNote").textContent = health.ffmpeg
     ? `Mesin lokal aktif. MP4 siap · STT ${["local","deepgram","elevenlabs"].filter(sttConfigured).map(p=>sttLabels[p]).join(", ") || "opsional"} · Framing ${health.vision_available ? "terpasang" : "opsional"} · Embedding multilingual ${health.embedding_supported ? "paket siap" : "opsional"}.`
@@ -8125,7 +8239,8 @@ async function checkHealth() {
   updateActions();
 }
 // Local workflow. The portable editor still works without a local worker.
-const localReady=()=>["0.7.0","0.7.1","0.7.2","0.7.3","0.7.4"].includes(health.version)&&health.mode==="local";
+function hasControl(){return ["0.7.4","0.7.4+podcast.1"].includes(health.version);}
+const localReady=()=>["0.7.0","0.7.1","0.7.2","0.7.3","0.7.4","0.7.4+podcast.1"].includes(health.version)&&health.mode==="local";
 const jobLabels={auto:"Auto clipping",transcribe:"Transkripsi",rank:"Seleksi klip",track:"Framing",render:"Render MP4",batch:"Batch ekspor"};
 const jobStatuses={queued:"Antrean",running:"Berjalan",cancelling:"Membatalkan",cancelled:"Dibatalkan",interrupted:"Terhenti",done:"Selesai",error:"Gagal"};
 const runningJob=j=>["queued","running","cancelling"].includes(j.status);
@@ -8270,7 +8385,7 @@ function controlMetric(label,value,detail){
 async function refreshControl(){
   $("controlMessage").textContent="Memuat AI Control Center…";
   $("controlBody").hidden=true;
-  if(health.version!=="0.7.4"){$("controlMessage").textContent="AI Control Center membutuhkan server lokal v0.7.4. Mode browser tetap tersedia.";return;}
+  if(!hasControl()){$("controlMessage").textContent="AI Control Center membutuhkan server lokal v0.7.4. Mode browser tetap tersedia.";return;}
   try{
     const d=await api("/api/control"), t=d.today, q=d.quality, settings=d.settings;
     for(const [key,id] of Object.entries(ctlFields)){const field=$(id);if(field.type==="checkbox")field.checked=settings[key];else field.value=settings[key]??"";}

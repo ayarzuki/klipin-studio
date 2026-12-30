@@ -221,6 +221,37 @@ class BackendIntegrationTest(unittest.TestCase):
         self.assertTrue(candidates)
         for c in candidates: self.assertIn(c['end'],[4,9,14,19])
 
+    def test_podcast_default_auto_and_frozen_frames(self):
+        demo = Path(__file__).resolve().parents[1] / "dist" / "demo.mp4"
+        media = self.client.post("/api/upload", files={"file": ("demo.mp4", demo.read_bytes(), "video/mp4")}).json()
+        opts = dict(captions=[dict(start=3,end=7,text="Kenapa usaha kecil bisa tumbuh?"),
+                              dict(start=7,end=12,text="Pendapatan naik 10 persen."),
+                              dict(start=12,end=18,text="Ini penjelasan selengkapnya.")],
+                    transcriptMode="provided", rankingMode="editorial", targetDuration=15,
+                    maxClips=1, width=360, faceTracking=False, render=False)
+        job = self.client.post("/api/auto/"+media["id"], json=opts).json()
+        clip = self.wait_job(job["job_id"])["clips"][0]
+        self.assertTrue(clip["openingEnabled"])
+        self.assertEqual(clip["podcastPreset"],"clean")
+        self.assertTrue(clip["overlayTitle"])
+        self.assertEqual(clip["motionCards"],[])
+        # Moving test pattern. Render an offset excerpt with a short opening.
+        params = dict(start=.5,end=3.5,openingEnabled=True,title="Hook",brand="",width=360)
+        job = self.client.post("/api/render/"+self.media["id"],json=params).json()
+        result = self.wait_job(job["job_id"])
+        self.assertAlmostEqual(result["duration"],3,delta=.1)
+        mp4 = self.root / "opening.mp4"
+        mp4.write_bytes(self.client.get(result["url"]).content)
+        def frame(t):
+            return subprocess.check_output(["ffmpeg","-v","error","-ss",str(t),"-i",str(mp4),
+                "-frames:v","1","-vf","scale=36:64","-pix_fmt","gray","-f","rawvideo","-"])
+        first,second,live = map(frame,(.1,.75,1.7))
+        self.assertEqual(len(first),36*64)
+        def delta(a,b):
+            return sum(abs(x-y) for x,y in zip(a,b))/len(a)
+        self.assertLess(delta(first,second),2)
+        self.assertGreater(delta(second,live),10)
+
     def test_one_click_auto_with_transcript_and_real_zip(self):
         import zipfile,io
         demo=Path(__file__).resolve().parents[1]/'dist'/'demo.mp4'
@@ -232,7 +263,7 @@ class BackendIntegrationTest(unittest.TestCase):
               {'start':5,'end':9,'text':'Turun 10 persen.'},
               {'start':14,'end':19,'text':'Tiga langkah untuk laporan keuangan.'},
               {'start':19,'end':23,'text':'Harga saham.'}]
-        opts={'captions':cues,'transcriptMode':'provided','rankingMode':'editorial','targetDuration':15,'maxClips':2,'width':360,'faceTracking':False,'render':True}
+        opts={'podcastPreset':'cinematic','openingEnabled':False,'captions':cues,'transcriptMode':'provided','rankingMode':'editorial','targetDuration':15,'maxClips':2,'width':360,'faceTracking':False,'render':True}
         r=self.client.post('/api/auto/'+media['id'],json=opts)
         self.assertEqual(r.status_code,200,r.text)
         result=self.wait_job(r.json()['job_id'])

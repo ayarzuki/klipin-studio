@@ -20,13 +20,16 @@ const presetKey="klipin-personal-preset-v1";
 function readPreset(){
   try {const p=JSON.parse(localStorage.getItem(presetKey)||"null");
     if(!p)return null;
-    return {brand:String(p.brand||"").slice(0,32),theme:["studio","bold","clean"].includes(p.theme)?p.theme:"studio",
+    return {podcastPreset:validPodcast(p.podcastPreset),brand:String(p.brand||"").slice(0,32),theme:["studio","bold","clean"].includes(p.theme)?p.theme:"studio",
       aspect:["9:16","1:1","16:9"].includes(p.aspect)?p.aspect:"9:16",width:[360,720,1080].includes(p.width)?p.width:720,
       captionGroup:p.captionGroup==="standard"?"standard":"punch",
       captionPosition:p.captionPosition==="standard"?"standard":"safe",renderProfile:["fast","balanced","quality"].includes(p.renderProfile)?p.renderProfile:"balanced",deliveryPackage:p.deliveryPackage!==false,
-      graphicsMode:["cinematic","editorial","overlay"].includes(p.graphicsMode)?p.graphicsMode:"cinematic",
+      graphicsMode:["cinematic","editorial","overlay","compact"].includes(p.graphicsMode)?p.graphicsMode:"cinematic",
       framingMode:["speaker","light","face"].includes(p.framingMode)?p.framingMode:"speaker"};
   }catch{return null;}
+}
+function validPodcast(value) {
+  return ["cinematic", "hybrid"].includes(value) ? value : "clean";
 }
 let controlDefaults = null;
 const fresh = () => ({
@@ -41,6 +44,8 @@ const fresh = () => ({
   renderProfile: "balanced",
   deliveryPackage: true,
   graphicsMode: "cinematic",
+  podcastPreset: "clean",
+  openingEnabled: false,
   framingMode: "speaker",
   cropKeyframes: [],
   trackingInfo: null,
@@ -52,7 +57,7 @@ const fresh = () => ({
   motionEnabled: true,
   motionCards: [],
   broll: [],
-  brand: "KLIPIN",
+  brand: "",
   title: "",
   width: 720,
   normalizeAudio: true,
@@ -238,6 +243,8 @@ function tracks() {
       .forEach((c) =>
         rangeBlock($("captionTrack"), c.start, c.end, "caption-block", c.text),
       );
+  if (state.openingEnabled)
+    rangeBlock($("motionTrack"), state.start, state.start + Math.min(2,(state.end-state.start)/3), "motion-block", "Foto pembuka");
   if (state.motionEnabled)
     state.motionCards.forEach((c) =>
       rangeBlock($("motionTrack"), c.start, c.end, "motion-block", c.value),
@@ -269,6 +276,7 @@ function saveMomentPlan() {
     start: state.start,
     end: state.end,
     overlayTitle: state.title,
+    openingEnabled: state.openingEnabled,
     cropKeyframes: structuredClone(state.cropKeyframes),
     tracking: structuredClone(state.trackingInfo),
     cropX: state.cropX,
@@ -281,6 +289,7 @@ function saveMomentPlan() {
 function activateMoment(c) {
   if (activeMoment !== c.id) saveMomentPlan();
   activeMoment = c.id;
+  state.openingEnabled = !!(c.automatic && c.openingEnabled);
   state.title = (c.automatic ? (c.overlayTitle ?? "") : c.title).slice(0, 100);
   state.cropKeyframes =
     c.aspect === state.aspect ? structuredClone(c.cropKeyframes || []) : [];
@@ -538,6 +547,7 @@ function sync() {
     ? `${video.videoWidth} × ${video.videoHeight} · ${formatTime(sourceDuration)}`
     : "Impor file dari perangkat";
   $("clipTitle").value = state.title;
+  $("openingToggle").checked = state.openingEnabled;
   $("brandInput").value = state.brand;
   $("fitMode").value = state.fit;
   $("cropX").value = Math.round(state.cropX * 100);
@@ -765,7 +775,7 @@ $("showSafeGuide").onchange=()=>sync();
 $("renderProfile").onchange=()=>{state.renderProfile=$("renderProfile").value;};
 $("deliveryPackage").onchange=()=>{state.deliveryPackage=$("deliveryPackage").checked;};
 $("savePreset").onclick=()=>{
-  try{localStorage.setItem(presetKey,JSON.stringify({brand:state.brand,theme:state.theme,aspect:state.aspect,width:state.width,captionGroup:state.captionGroup,captionPosition:state.captionPosition,renderProfile:state.renderProfile,deliveryPackage:state.deliveryPackage,graphicsMode:state.graphicsMode,framingMode:state.framingMode}));sync();toast("Preset pribadi tersimpan. Akan dipakai pada proyek baru.","success");}
+  try{localStorage.setItem(presetKey,JSON.stringify({podcastPreset:state.podcastPreset,brand:state.brand,theme:state.theme,aspect:state.aspect,width:state.width,captionGroup:state.captionGroup,captionPosition:state.captionPosition,renderProfile:state.renderProfile,deliveryPackage:state.deliveryPackage,graphicsMode:state.graphicsMode,framingMode:state.framingMode}));sync();toast("Preset pribadi tersimpan. Akan dipakai pada proyek baru.","success");}
   catch{toast("Preset gagal disimpan di browser.","error");}
 };
 $("applyPreset").onclick=()=>{
@@ -815,6 +825,10 @@ $("motionToggle").onchange = () => {
 $("wordHighlight").onchange = () => {
   state.wordHighlight = $("wordHighlight").checked;
   renderer.render();
+};
+$("openingToggle").onchange = () => {
+  state.openingEnabled = $("openingToggle").checked;
+  sync();
 };
 $("clipTitle").oninput = () => {
   state.title = $("clipTitle").value;
@@ -1161,6 +1175,22 @@ function syncDirectorControls(){
     : "Atur profil klipin-director dan key server sesuai docs/HERMES-DIRECTOR.md. Seleksi lokal tetap tersedia.";
 }
 $("autoRankMode").addEventListener("change",syncDirectorControls);
+function selectedPodcast() {
+  return validPodcast(document.querySelector('input[name="podcastPreset"]:checked')?.value);
+}
+function syncPodcast() {
+  const preset = selectedPodcast();
+  $("autoGraphics").disabled = preset === "clean";
+  $("autoGraphics").checked = preset !== "clean";
+  $("autoGraphicsMode").value = preset === "hybrid" ? "compact" : "cinematic";
+  $("autoGraphicsMode").disabled = preset !== "cinematic";
+  $("motionHint").textContent = {
+    clean: "Clean Podcast tidak memakai grafik.",
+    cinematic: "Angka, kutipan, langkah dan ilustrasi topik dari transkrip.",
+    hybrid: "Maksimal dua grafik angka, hingga 15% durasi klip.",
+  }[preset];
+}
+for (const option of all('input[name="podcastPreset"]')) option.onchange = syncPodcast;
 $("autoAnalyze").onclick = () => {
   $("autoDuration").value = String(
     [15, 30, 45, 60, 90].includes(target) ? target : 30,
@@ -1171,7 +1201,10 @@ $("autoAnalyze").onclick = () => {
   $("autoFramingMode").value=state.framingMode; $("autoGraphicsMode").value=state.graphicsMode;
   $("autoTrack").checked = health.vision_available;
   $("autoTrack").disabled = !health.vision_available;
-  $("autoGraphics").checked = state.motionEnabled;
+  for (const option of all('input[name="podcastPreset"]'))
+    option.checked = option.value === validPodcast(state.podcastPreset);
+  $("autoTitle").checked = true;
+  syncPodcast();
   $("autoRankMode").querySelector('option[value="ollama"]').disabled = !health.semantic_configured;
   if ($("autoRankMode").value === "ollama" && !health.semantic_configured) $("autoRankMode").value = "smart";
   syncSttControls();
@@ -1223,9 +1256,10 @@ $("startAuto").onclick = () => {
     wordHighlight: state.wordHighlight,
     allowFallback: $("autoFallback").checked,
     render: $("autoRender").checked,
-    titleOverlay: $("autoTitle").checked,
+    podcastPreset: selectedPodcast(),
+    openingEnabled: $("autoTitle").checked,
     normalizeAudio: $("normalizeAudio").checked,
-    brand: state.brand,
+    brand: selectedPodcast() === "clean" ? "" : state.brand,
   };
   close("autoDialog");
   task("Auto clipping", async () => {
@@ -1243,6 +1277,9 @@ $("startAuto").onclick = () => {
 };
 function applyAutoResult(result,settings){
   state.captions=result.captions||[];
+  state.podcastPreset=validPodcast(settings.podcastPreset);
+  state.normalizeAudio=settings.normalizeAudio!==false;
+  $("normalizeAudio").checked=state.normalizeAudio;
   state.motionEnabled=settings.motionEnabled;state.captionsEnabled=settings.captionsEnabled;
   state.wordHighlight=settings.wordHighlight;state.captionGroup=settings.captionGroup||"punch";
   state.captionPosition=settings.captionPosition||"standard";
@@ -1327,7 +1364,7 @@ function renderLayers(kind) {
       b.classList.add("layer-wide");
       row.append(a, b);
       const style=el("label", "layer-wide", "Layout"), pick=el("select");
-      for(const [value,label] of [["cinematic","Cinematic kinetic"],["editorial","Editorial cutaway"],["overlay","Overlay klasik"]]){
+      for(const [value,label] of [["cinematic","Cinematic kinetic"],["editorial","Editorial cutaway"],["overlay","Overlay klasik"],["compact","Panel angka ringkas"]]){
         const option=el("option","",label);option.value=value;pick.append(option);
       }
       pick.value=item.layout || "overlay";pick.onchange=()=>{item.layout=pick.value;sync();};style.append(pick);row.append(style);
@@ -1515,6 +1552,7 @@ $("batchExport").onclick = () =>
           start: c.start,
           end: c.end,
           title: c.automatic ? c.overlayTitle || "" : c.title.slice(0, 100),
+          openingEnabled: c.automatic && !!c.openingEnabled,
           clipName: c.title.slice(0,150),
           groundedDelivery: !!c.automatic,
           cropKeyframes:
@@ -1627,6 +1665,8 @@ function applyProject(p, sourceLoaded = false) {
     return;
   }
   state = { ...fresh(), ...p.state };
+  state.podcastPreset=validPodcast(state.podcastPreset);
+  state.openingEnabled=p.state.openingEnabled===true;
   state.title = String(state.title || "").slice(0, 100);
   state.brand = String(state.brand || "").slice(0, 32);
   state.fit = state.fit === "contain" ? "contain" : "cover";
@@ -1637,7 +1677,7 @@ function applyProject(p, sourceLoaded = false) {
   state.renderProfile=["fast","balanced","quality"].includes(state.renderProfile)?state.renderProfile:"balanced";
   state.captionGroup=p.schema<6?"standard":state.captionGroup==="standard"?"standard":"punch";
   state.framingMode=["speaker","light","face"].includes(state.framingMode)?state.framingMode:"speaker";
-  state.graphicsMode=["cinematic","editorial","overlay"].includes(state.graphicsMode)?state.graphicsMode:"cinematic";
+  state.graphicsMode=["cinematic","editorial","overlay","compact"].includes(state.graphicsMode)?state.graphicsMode:"cinematic";
   state.aspect = ["9:16", "1:1", "16:9"].includes(state.aspect)
     ? state.aspect
     : "9:16";
@@ -1757,7 +1797,7 @@ async function checkHealth() {
     el("span", "status-light"),
     document.createTextNode(health.ffmpeg ? "Mesin lokal" : "Mode browser"),
   );
-  if(health.version==="0.7.4"){try{const control=await api("/api/control");applyControlDefaults(control.settings);}catch{/* Existing workflow remains available. */}}
+  if(hasControl()){try{const control=await api("/api/control");applyControlDefaults(control.settings);}catch{/* Existing workflow remains available. */}}
   refreshJobBadge();
   $("modeNote").textContent = health.ffmpeg
     ? `Mesin lokal aktif. MP4 siap · STT ${["local","deepgram","elevenlabs"].filter(sttConfigured).map(p=>sttLabels[p]).join(", ") || "opsional"} · Framing ${health.vision_available ? "terpasang" : "opsional"} · Embedding multilingual ${health.embedding_supported ? "paket siap" : "opsional"}.`
@@ -1765,7 +1805,8 @@ async function checkHealth() {
   updateActions();
 }
 // Local workflow. The portable editor still works without a local worker.
-const localReady=()=>["0.7.0","0.7.1","0.7.2","0.7.3","0.7.4"].includes(health.version)&&health.mode==="local";
+function hasControl(){return ["0.7.4","0.7.4+podcast.1"].includes(health.version);}
+const localReady=()=>["0.7.0","0.7.1","0.7.2","0.7.3","0.7.4","0.7.4+podcast.1"].includes(health.version)&&health.mode==="local";
 const jobLabels={auto:"Auto clipping",transcribe:"Transkripsi",rank:"Seleksi klip",track:"Framing",render:"Render MP4",batch:"Batch ekspor"};
 const jobStatuses={queued:"Antrean",running:"Berjalan",cancelling:"Membatalkan",cancelled:"Dibatalkan",interrupted:"Terhenti",done:"Selesai",error:"Gagal"};
 const runningJob=j=>["queued","running","cancelling"].includes(j.status);
@@ -1910,7 +1951,7 @@ function controlMetric(label,value,detail){
 async function refreshControl(){
   $("controlMessage").textContent="Memuat AI Control Center…";
   $("controlBody").hidden=true;
-  if(health.version!=="0.7.4"){$("controlMessage").textContent="AI Control Center membutuhkan server lokal v0.7.4. Mode browser tetap tersedia.";return;}
+  if(!hasControl()){$("controlMessage").textContent="AI Control Center membutuhkan server lokal v0.7.4. Mode browser tetap tersedia.";return;}
   try{
     const d=await api("/api/control"), t=d.today, q=d.quality, settings=d.settings;
     for(const [key,id] of Object.entries(ctlFields)){const field=$(id);if(field.type==="checkbox")field.checked=settings[key];else field.value=settings[key]??"";}

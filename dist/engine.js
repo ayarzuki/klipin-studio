@@ -543,6 +543,65 @@ export function coverCrop(vw,vh,ratio,zoom=1,x=.5,y=.5){
   const sw=Math.min(vw,vh*ratio)/z,sh=Math.min(vh,vw/ratio)/z;
   return {sw,sh,sx:(vw-sw)*clamp(x,0,1),sy:(vh-sh)*clamp(y,0,1)};
 }
+export function openingWindow(state) {
+  const duration = state.openingEnabled ? Math.min(2, (state.end - state.start) / 3) : 0;
+  return { end: state.start + duration, sample: state.start + Math.min(.45, duration / 2) };
+}
+
+// Keep a single decoded frame per player outside JSON drafts. Never seek the audio player.
+const posters = new WeakMap();
+function posterFor(video, state, signal) {
+  const src = video.currentSrc || video.src;
+  const {sample} = openingWindow(state);
+  const old = posters.get(video);
+  if (old && old.src === src && old.sample === sample) return old;
+  const item = {src, sample, frame:null};
+  posters.set(video,item);
+  item.ready = (async () => {
+    const decoder = document.createElement("video");
+    decoder.muted = true;
+    decoder.preload = "auto";
+    try {
+      decoder.src = src;
+      await eventOnce(decoder,"loadedmetadata",20000,signal);
+      const seek = eventOnce(decoder,"seeked",20000,signal);
+      decoder.currentTime = sample;
+      await seek;
+      const frame = document.createElement("canvas");
+      frame.width = decoder.videoWidth;
+      frame.height = decoder.videoHeight;
+      frame.getContext("2d").drawImage(decoder,0,0);
+      item.frame = frame;
+    } finally {
+      decoder.removeAttribute("src");
+      decoder.load();
+    }
+  })();
+  return item;
+}
+
+function drawHook(ctx,title,w,h,margin) {
+  const limit = w < h ? 19 : 30;
+  const lines = [];
+  for (const word of cleanText(title).toUpperCase().split(/\s+/)) {
+    if (lines.length && lines.at(-1).length + word.length + 1 <= limit)
+      lines[lines.length-1] += " " + word;
+    else lines.push(word);
+  }
+  const fs = Math.min(w*.09,w*1.25/Math.max(1,...lines.map(l=>l.length)),h*.21/(lines.length*1.1));
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.font = `800 ${fs}px system-ui,sans-serif`;
+  ctx.shadowColor = "#08131f";
+  ctx.shadowBlur = fs*.13;
+  lines.forEach((line,i)=>{
+    ctx.fillStyle = i === lines.length-1 ? "#ffd152" : "#fff";
+    ctx.fillText(line,margin,h*.60-(lines.length-i)*fs*1.1,w-2*margin);
+  });
+  ctx.restore();
+}
+
 export function drawFrame(ctx, video, state, time = video.currentTime || 0) {
   const { w, h } = dimensions(state);
   const canvas = ctx.canvas;
@@ -555,6 +614,9 @@ export function drawFrame(ctx, video, state, time = video.currentTime || 0) {
   ctx.fillRect(0, 0, w, h);
   const vw = video.videoWidth,
     vh = video.videoHeight;
+  const opening = state.openingEnabled && time >= state.start && time < openingWindow(state).end;
+  const image = opening ? posters.get(video)?.frame || video : video;
+  const cropTime = opening ? openingWindow(state).sample : time;
   const ready = vw && vh && video.readyState >= 2;
   if (ready) {
     if (state.fit === "contain") {
@@ -562,15 +624,15 @@ export function drawFrame(ctx, video, state, time = video.currentTime || 0) {
       ctx.fillRect(0, 0, w, h);
       const scale = Math.min(w / vw, h / vh);
       ctx.drawImage(
-        video,
+        image,
         (w - vw * scale) / 2,
         (h - vh * scale) / 2,
         vw * scale,
         vh * scale,
       );
     } else {
-      const {sx,sy,sw,sh}=coverCrop(vw,vh,w/h,state.zoom,cropAt(state.cropKeyframes,time,state.cropX),cropAt(state.cropKeyframes,time,state.cropY??.5,"y"));
-      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+      const {sx,sy,sw,sh}=coverCrop(vw,vh,w/h,state.zoom,cropAt(state.cropKeyframes,cropTime,state.cropX),cropAt(state.cropKeyframes,cropTime,state.cropY??.5,"y"));
+      ctx.drawImage(image, sx, sy, sw, sh, 0, 0, w, h);
     }
   } else {
     const grad = ctx.createLinearGradient(0, 0, w, h);
@@ -604,7 +666,11 @@ export function drawFrame(ctx, video, state, time = video.currentTime || 0) {
     ctx.fillStyle = palette.accent;
     ctx.fillText("versi singkat.", w / 2, h * 0.43 + w * 0.12);
   }
-  const broll = (state.broll || []).find(
+  if (opening) {
+    ctx.fillStyle = "rgba(8,19,31,.37)";
+    ctx.fillRect(0,0,w,h);
+  }
+  const broll = !opening && (state.broll || []).find(
     (b) => time >= b.start && time < b.end && b.data,
   );
   if (broll) {
@@ -621,7 +687,7 @@ export function drawFrame(ctx, video, state, time = video.currentTime || 0) {
     }
   }
   const card =
-    state.motionEnabled &&
+    !opening && state.motionEnabled &&
     (state.motionCards || []).find((c) => time >= c.start && time < c.end);
   if (card?.layout === "cinematic") drawCinematicScene(ctx,card,palette,w,h,time);
   else if (card?.layout === "editorial") {
@@ -648,7 +714,8 @@ export function drawFrame(ctx, video, state, time = video.currentTime || 0) {
     ctx.fillStyle = "#fff";
     ctx.fillText(brand, margin + w * 0.025, h * 0.055 + w * 0.044);
   }
-  if (state.title) {
+  if (opening && state.title) drawHook(ctx,state.title,w,h,margin);
+  if (!state.openingEnabled && state.title) {
     ctx.textAlign = "left";
     ctx.font = `800 ${w * 0.062}px system-ui,sans-serif`;
     ctx.fillStyle = "#fff";
@@ -661,6 +728,21 @@ export function drawFrame(ctx, video, state, time = video.currentTime || 0) {
   }
   if (["cinematic","editorial"].includes(card?.layout)) {
     // Full-frame scene already drawn; preserve brand and captions above it.
+  } else if (card?.layout === "compact") {
+    const text = card.value + (card.secondary ? "  /  " + card.secondary : "");
+    const height = Math.min(w,h)*.115, y=h*(state.brand?.trim() ? .12 : .06);
+    ctx.save();
+    ctx.globalAlpha = clamp(Math.min(time-card.start, card.end-time)/.14,0,1);
+    ctx.fillStyle = "#171c24";
+    ctx.fillRect(w*.08,y,w*.84,height);
+    ctx.fillStyle = palette.accent;
+    ctx.fillRect(w*.08,y,Math.max(3,w*.008),height);
+    ctx.fillStyle = "#fff";
+    ctx.font = `700 ${height*.5}px system-ui,sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text,w/2,y+height/2,w*.78);
+    ctx.restore();
   } else if (card?.kind === "concept") {
     const fade = clamp(
       Math.min((time - card.start) / 0.15, (card.end - time) / 0.15),
@@ -916,7 +998,18 @@ export function createRenderer(canvas, video, getState) {
   let running = false,
     frame = 0,
     last = 0;
-  const render = () => drawFrame(ctx, video, getState());
+  let poster = null;
+  const render = () => {
+    const state = getState();
+    if (state.openingEnabled && video.readyState >= 2 && video.currentTime < openingWindow(state).end) {
+      const item = posterFor(video, state);
+      if (poster !== item) {
+        poster = item;
+        item.ready.then(() => { if (poster === item) render(); }).catch(() => {});
+      }
+    }
+    drawFrame(ctx, video, state);
+  };
   const tick = (now) => {
     if (!running) return;
     if (now - last >= 1000 / 30) {
@@ -1064,6 +1157,7 @@ export async function exportVideo(
     }
     if (video.readyState < 2)
       await eventOnce(video, "loadeddata", 20000, signal);
+    if (config.openingEnabled) await posterFor(video,config,signal).ready;
     const audioSource = context.createMediaElementSource(video);
     const destination = context.createMediaStreamDestination();
     audioSource.connect(destination);

@@ -133,7 +133,7 @@
         </div>
         <p>Videomu tetap milikmu.</p>
         <span>Pengeditan browser dilakukan di perangkat ini.</span>
-        <div class="version-label">KLIPIN STUDIO <span>v0.7.4</span></div>
+        <div class="version-label">KLIPIN STUDIO <span>v0.7.4+podcast.1</span></div>
       </div>
     </aside>
 
@@ -551,7 +551,7 @@
                   id="clipTitle"
                   maxlength="100"
                   placeholder="Beri cerita ini sebuah judul"
-                /><label for="resolutionSelect">Resolusi</label
+                /><label class="word-toggle"><input type="checkbox" id="openingToggle" /> Foto dan judul hanya di pembuka</label><label for="resolutionSelect">Resolusi</label
                 ><select id="resolutionSelect">
                   <option value="360">360p (hemat)</option>
                   <option value="720" selected>720p</option>
@@ -561,7 +561,7 @@
                   type="text"
                   id="brandInput"
                   maxlength="32"
-                  value="KLIPIN"
+                  value=""
                   placeholder="Nama brand kamu"
                 />
                 <span id="presetStatus" class="setting-help">Preset pribadi disimpan hanya di browser ini.</span>
@@ -819,20 +819,18 @@
           <svg><use href="#i-close" /></svg>
         </button>
       </div>
-      <div class="auto-stages">
-        <div>
-          <svg><use href="#i-caption" /></svg><span>Transkrip</span>
-        </div>
-        <div>
-          <svg><use href="#i-cut" /></svg><span>Clipping</span>
-        </div>
-        <div>
-          <svg><use href="#i-studio" /></svg><span>Framing</span>
-        </div>
-        <div>
-          <svg><use href="#i-motion" /></svg><span>Motion</span>
-        </div>
-      </div>
+      <fieldset class="podcast-options">
+        <legend>Preset podcast</legend>
+        <label><input type="radio" name="podcastPreset" value="clean" checked />
+          <strong>Clean Podcast</strong><small>Wajah dan subtitle tanpa grafik atau brand.</small></label>
+        <label><input type="radio" name="podcastPreset" value="cinematic" />
+          <strong>Cinematic Podcast</strong><small>Animasi layar penuh sesuai topik ucapan.</small></label>
+        <label><input type="radio" name="podcastPreset" value="hybrid" />
+          <strong>Smart Hybrid</strong><small>Grafik ringkas hanya untuk angka dan perbandingan.</small></label>
+      </fieldset>
+      <label class="podcast-opening"><input type="checkbox" id="autoTitle" checked />
+        <span>Foto dan judul hook otomatis<small>Hingga 2 detik dari awal klip. Audio dan subtitle tetap berjalan.</small></span>
+      </label>
       <div class="auto-settings">
         <label
           >Sumber transkrip<select id="autoTranscript">
@@ -901,6 +899,7 @@
         <label>Gaya motion<select id="autoGraphicsMode">
           <option value="cinematic">Cinematic · kinetic visual</option><option value="editorial">Editorial · cutaway animasi</option>
           <option value="overlay">Overlay · pertahankan video</option>
+          <option value="compact" disabled>Panel angka ringkas</option>
         </select></label>
         <label class="layer-wide" for="autoFocus">Topik prioritas opsional<input id="autoFocus" maxlength="180" placeholder="Misalnya: investasi saham" /></label>
       </div>
@@ -925,15 +924,8 @@
           ><input type="checkbox" id="autoGraphics" checked /><span
             >Motion graphics otomatis
             <small
-              >Angka, perbandingan, persentase, langkah, dan ilustrasi topik
-              dari transkrip</small
+               id="motionHint">Mengikuti preset podcast</small
             ></span
-          ></label
-        >
-        <label
-          ><input type="checkbox" id="autoTitle" /><span
-            >Judul hook pada video
-            <small>Opsional; subtitle tetap mengikuti ucapan</small></span
           ></label
         >
         <label

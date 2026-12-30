@@ -17,7 +17,8 @@ from .automation import transcript_candidates, signal_candidates, plan_motion
 from .editorial import rank_editorial, embedding_supported, director_candidates
 from .providers import hermes
 from .control import ControlSettings, UsageLedger, AdmissionLimit
-from .advanced import motion_options, choose_motion, distinct_candidates, review, safe_zoom
+from .podcast import opening_duration, hook_title, podcast_options
+from .advanced import choose_motion, distinct_candidates, review, safe_zoom
 from .speaker import active_speaker_keyframes
 from .landmarks import smart_speaker_keyframes, landmark_supported
 from .captions import group_words
@@ -91,7 +92,7 @@ class MotionCard(BaseModel):
     secondary: str = Field(default="", max_length=100)
     motif: Literal["document","market","risk","insight"] = "insight"
     metric: float = Field(default=0, ge=0, le=1)
-    layout: Literal["overlay","editorial","cinematic"] = "overlay"
+    layout: Literal["overlay","editorial","cinematic","compact"] = "overlay"
 
     @model_validator(mode="after")
     def valid_range(self):
@@ -115,6 +116,7 @@ class Broll(BaseModel):
 
 
 class RenderRequest(BaseModel):
+    openingEnabled: bool = False
     model_config = ConfigDict(extra="ignore", allow_inf_nan=False)
     start: float = Field(default=0, ge=0)
     end: float = Field(gt=0)
@@ -200,6 +202,8 @@ class TranscribeRequest(BaseModel):
 
 
 class AutoRequest(TranscribeRequest):
+    podcastPreset: Literal["clean", "cinematic", "hybrid", "legacy"] = "clean"
+    openingEnabled: bool = True
     deliveryPackage: bool = False
     renderProfile: Literal["fast","balanced","quality"] = "balanced"
     targetDuration: Literal[15, 30, 45, 60, 90] = 30
@@ -216,15 +220,24 @@ class AutoRequest(TranscribeRequest):
     captionsEnabled: bool = True
     normalizeAudio: bool = True
     wordHighlight: bool = True
-    brand: str = Field(default="KLIPIN", max_length=50)
+    brand: str = Field(default="", max_length=50)
     titleOverlay: bool = False
     rankingMode: Literal["smart","editorial","ollama","hermes"] = "smart"
     framingMode: Literal["speaker","light","face"] = "speaker"
-    graphicsMode: Literal["cinematic","editorial","overlay"] = "cinematic"
+    graphicsMode: Literal["cinematic","editorial","overlay","compact"] = "cinematic"
     captionGroup: Literal["standard","punch"] = "punch"
     captionPosition: Literal["standard","safe"] = "standard"
     focus: str = Field(default="",max_length=180)
     smartZoom: bool = True
+
+    @model_validator(mode="after")
+    def podcast_defaults(self):
+        if self.podcastPreset == "clean":
+            self.motionEnabled = False
+            self.brand = ""
+        if self.podcastPreset == "hybrid":
+            self.graphicsMode = "compact"
+        return self
 
 
 def probe(path: Path) -> dict:
@@ -314,7 +327,21 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if end - start >= .02:
             events.append(f"Dialogue: {layer},{ass_time(start)},{ass_time(end)},{style},,0,0,0,,{text}")
 
-    if settings.title.strip():
+    if settings.openingEnabled and settings.title.strip():
+        # Position the hook above the caption safe area, with a bounded font size.
+        stop = opening_duration(settings.start, settings.end)
+        title = ass_text(settings.title.upper(), 19 if width < height else 30)
+        lines = title.split(r"\N")
+        longest = max(map(len, lines), default=1)
+        fs = max(1, int(min(width * .09, width * 1.25 / max(1, longest),
+                            height * .21 / (len(lines) * 1.1))))
+        y = int(height * .60 - len(lines) * fs * 1.1)
+        for i, line in enumerate(lines):
+            colour = "&H52D1FF&" if i == len(lines)-1 else "&HFFFFFF&"
+            tag = r"{\an7\pos(%d,%d)\fs%d\1c%s\bord2\shad2\q2}" % (
+                safe_margin, y + round(i * fs * 1.1), fs, colour)
+            add(4, 0, stop, "Title", tag + line)
+    elif settings.title.strip():
         add(4, 0, duration, "Title", "{\\an7\\pos(%d,%d)}" % (safe_margin, round(height*.16)) + ass_text(settings.title, 27))
     if settings.brand.strip():
         add(5, 0, duration, "Brand", "{\\an7\\pos(%d,%d)}" % (safe_margin, round(height*.055)) + ass_text(settings.brand, 60))
@@ -344,7 +371,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         x = round((width - card_w) / 2)
         y = round(height * .39)
         for card in settings.motionCards:
-            start = max(0, card.start - settings.start)
+            start = max(opening_duration(settings.start, settings.end) if settings.openingEnabled else 0,
+                        card.start - settings.start)
             end = min(duration, card.end - settings.start)
             if end <= start:
                 continue
@@ -362,6 +390,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 relative=[(x-px,y-py) for x,y in pts]
                 path="m %d %d l "%relative[0]+" ".join(f"{x} {y}" for x,y in relative[1:])
                 add(layer,start+delay,end,"Card",f"{{\\an7\\pos({px},{py})\\p1\\1c{color}\\bord0\\shad0\\fad(140,140)}}"+path)
+            if card.layout == "compact":
+                text = card.value + ("  /  " + card.secondary if card.secondary else "")
+                box_h = round(min(width, height) * .115)
+                top = round(height * (.12 if settings.brand.strip() else .06))
+                fs = round(min(box_h * .58, card_w * 1.38 / max(1,len(text))))
+                rect(1, x, top, card_w, box_h, "&H241C17&")
+                rect(2, x, top, max(3,round(width*.008)), box_h, accent)
+                line(3, text, width//2, top+box_h//2, max(1,fs), "&HFFFFFF&", 300)
+                continue
             if card.layout=="cinematic":
                 cinematic_graphics(card,width,height,accent,rect,line,polygon)
                 continue
@@ -418,7 +455,7 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
         yield
         manager.shutdown()
 
-    app = FastAPI(title="Klipin Local Worker", version="0.7.4", docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
+    app = FastAPI(title="Klipin Local Worker", version="0.7.4+podcast.1", docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
     runtime = Path(data_dir or os.environ.get("KLIPIN_DATA_DIR") or default_runtime()).resolve()
     media_dir, export_dir, work_dir = [runtime / name for name in ("media", "exports", "jobs")]
@@ -487,7 +524,7 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
                 "stt_available": any(p["configured"] for p in providers.values()),
                 "stt_providers": providers, "stt_default_provider": default_provider(),
                 "hermes": hermes.status(),
-                "mode": "local", "version": "0.7.4", "auto_pipeline": True, "embedding_supported": embedding_supported(), "speaker_estimation": True, "landmark_available": landmark_supported(), "personal_local": True, "vision_available": importlib.util.find_spec("cv2") is not None, "semantic_configured": bool(configured_model()), "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
+                "mode": "local", "version": "0.7.4+podcast.1", "auto_pipeline": True, "embedding_supported": embedding_supported(), "speaker_estimation": True, "landmark_available": landmark_supported(), "personal_local": True, "vision_available": importlib.util.find_spec("cv2") is not None, "semantic_configured": bool(configured_model()), "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
                 "max_clip_seconds": MAX_CLIP_SECONDS}
 
     @app.get("/api/control")
@@ -755,9 +792,10 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
             filters = f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0x11151c,setsar=1"
         duration = settings.end - settings.start
         command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-ss", f"{settings.start:.6f}", "-protocol_whitelist", "file,pipe", "-i", str(path)]
+        opening = opening_duration(settings.start, settings.end) if settings.openingEnabled else 0
         image_inputs=[]
         for item in settings.broll:
-            a=max(0,item.start-settings.start); b=min(duration,item.end-settings.start)
+            a=max(opening,item.start-settings.start); b=min(duration,item.end-settings.start)
             if b<=a: continue
             try:
                 from PIL import Image
@@ -769,8 +807,18 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
             except Exception as exc: raise RuntimeError('Gambar B-roll tidak valid.') from exc
             command += ['-i',str(file)]; image_inputs.append((a,b))
         command += ['-t',f'{duration:.6f}']
-        if image_inputs:
+        if image_inputs or opening:
             graph=[f'[0:v]{filters}[v0]']; current='v0'
+            if opening:
+                # Freeze a cropped video frame, leaving source audio and ASS time untouched.
+                at = min(.45, opening / 2)
+                graph.extend([
+                    "[v0]split[play][still]",
+                    f"[still]trim=start={at:.6f},trim=end_frame=1,setpts=PTS-STARTPTS,"
+                    "drawbox=color=0x08131F@0.37:t=fill[poster]",
+                    f"[play][poster]overlay=enable='lt(t,{opening:.6f})':eof_action=repeat[intro]",
+                ])
+                current = "intro"
             for idx,(a,b) in enumerate(image_inputs,1):
                 graph.append(f'[{idx}:v]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1[bg{idx}]')
                 graph.append(f"[{current}][bg{idx}]overlay=enable='gte(t,{a:.4f})*lt(t,{b:.4f})':eof_action=repeat[v{idx}]"); current=f'v{idx}'
@@ -945,7 +993,7 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
                     pool=director_candidates(cues,duration,settings.targetDuration,settings.maxClips,settings.focus)
                     if settings.motionEnabled:
                         for item in pool:
-                            item["motion_options"]=motion_options(cues,item["start"],item["end"])
+                            item["motion_options"]=podcast_options(settings,cues,item["start"],item["end"])
                     manager.checkpoint(job_id,"director-pool",{"schema":2,"pool":pool})
                 if prior_run and not frozen:
                     warnings.append("Run Hermes lama tidak memiliki snapshot kandidat yang kompatibel; tidak mengirim ulang.")
@@ -1014,7 +1062,7 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
                         except Exception:warnings.append(f'Klip {i+1}: tracking wajah gagal, crop tengah.')
                 keyframes=track['keyframes'] if track['detections'] else []
                 options=c.get("motion_options",None)
-                if options is None:options=motion_options(cues,c["start"],c["end"])
+                if options is None:options=podcast_options(settings,cues,c["start"],c["end"])
                 scene=choose_motion(options,c.get("motion_ids")) if settings.motionEnabled else []
                 for card in scene:card['layout']=settings.graphicsMode if card['kind']!='quote' or settings.graphicsMode=='cinematic' else 'overlay'
                 zoom=safe_zoom(track) if settings.smartZoom and settings.faceTracking else 1.
@@ -1026,12 +1074,17 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
                         new=old/zoom
                         return max(0,min(1,(v*(dim-old)+(old-new)/2)/max(.001,dim-new)))
                     keyframes=[dict(p,x=round(shift(p["x"],vw,old_w),4),y=round(shift(p.get("y",.5),vh,old_h),4)) for p in keyframes]
-                quality=review(c,cues,track,scene,settings.motionEnabled,settings.faceTracking)
-                clip=dict(c,quality=quality,zoom=zoom,overlayTitle=c["title"][:120] if settings.titleOverlay else "",cropKeyframes=keyframes,cropX=.5,cropY=.5,tracking={k:v for k,v in track.items() if k!='keyframes'},motionCards=scene,aspect=settings.aspect)
+                quality=review(c,cues,track,scene,settings.motionEnabled and settings.podcastPreset != "hybrid",settings.faceTracking)
+                title = c["title"][:120] if settings.titleOverlay else ""
+                if settings.openingEnabled:
+                    title = hook_title(cues,c["start"],c["end"])
+                    if not title:
+                        warnings.append(f"Klip {i+1} tidak memiliki kutipan utuh untuk hook. Foto pembuka tanpa judul.")
+                clip=dict(c,quality=quality,zoom=zoom,overlayTitle=title,openingEnabled=settings.openingEnabled,podcastPreset=settings.podcastPreset,cropKeyframes=keyframes,cropX=.5,cropY=.5,tracking={k:v for k,v in track.items() if k!='keyframes'},motionCards=scene,aspect=settings.aspect)
                 clip.pop('text',None);clip.pop('motion_options',None)
                 manager.checkpoint(job_id,f"framing-{i+1:02d}",{"clip":clip,"warnings":warnings[warning_start:]})
             clips.append(clip)
-            render_requests.append(RenderRequest(start=c['start'],end=c['end'],title=clip["overlayTitle"],clipName=c["title"][:150],groundedDelivery=True,renderProfile=settings.renderProfile,aspect=settings.aspect,width=settings.width,theme=settings.theme,cropKeyframes=keyframes,zoom=clip.get("zoom",1.0),captions=cues,captionsEnabled=settings.captionsEnabled,wordHighlight=settings.wordHighlight,captionGroup=settings.captionGroup,captionPosition=settings.captionPosition,motionEnabled=settings.motionEnabled,motionCards=scene,brand=settings.brand,normalizeAudio=settings.normalizeAudio))
+            render_requests.append(RenderRequest(start=c['start'],end=c['end'],title=clip["overlayTitle"],openingEnabled=clip.get("openingEnabled",False),clipName=c["title"][:150],groundedDelivery=True,renderProfile=settings.renderProfile,aspect=settings.aspect,width=settings.width,theme=settings.theme,cropKeyframes=keyframes,zoom=clip.get("zoom",1.0),captions=cues,captionsEnabled=settings.captionsEnabled,wordHighlight=settings.wordHighlight,captionGroup=settings.captionGroup,captionPosition=settings.captionPosition,motionEnabled=settings.motionEnabled,motionCards=scene,brand=settings.brand,normalizeAudio=settings.normalizeAudio))
         update_job(job_id,progress=67,message='Rencana edit selesai · menyiapkan hasil')
         export=None
         if settings.render:
@@ -1050,7 +1103,11 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
         elif kind=="batch":
             settings=BatchRequest.model_validate(values)
             result=batch_task(job_id,path,metadata,settings.clips,delivery=settings.deliveryPackage)
-        elif kind=="auto": result=auto_task(job_id,path,metadata,AutoRequest.model_validate(values))
+        elif kind=="auto":
+            # Only queued requests from before podcast presets lack a persisted mode.
+            if "podcastPreset" not in values:
+                values = dict(values, podcastPreset="legacy", openingEnabled=False)
+            result=auto_task(job_id,path,metadata,AutoRequest.model_validate(values))
         else: raise RuntimeError("Jenis proses tidak didukung.")
         export=result.get("export") if kind=="auto" else result if kind in ("render","batch") else None
         if export and library.preferences().get("export_directory"):
