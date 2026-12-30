@@ -110,6 +110,22 @@ class BackendIntegrationTest(unittest.TestCase):
                 if color=="red":self.assertGreater(pixel[0],pixel[2]+100)
                 else:self.assertGreater(pixel[2],pixel[0]+100)
 
+    def test_zoom_real_render_crops_edge(self):
+        source=self.root/"zoom-pixels.mp4"
+        subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i",
+            "color=blue:s=360x640:r=24:d=2,drawbox=x=0:y=0:w=360:h=25:color=red:t=fill",
+            "-c:v","libx264","-pix_fmt","yuv420p",str(source)],check=True)
+        with source.open("rb") as f:
+            mid=self.client.post("/api/upload",files={"file":("zoom.mp4",f,"video/mp4")}).json()["id"]
+        for zoom in [1,1.12]:
+            result=self.wait_job(self.client.post("/api/render/"+mid,json={"start":0,"end":1,"aspect":"9:16",
+                "width":360,"zoom":zoom,"cropX":.5,"cropY":.5,"captionsEnabled":False,"motionEnabled":False,"brand":"","title":""}).json()["job_id"])
+            path=self.root/f"zoom-{zoom}.mp4";path.write_bytes(self.client.get(result["url"]).content)
+            pixel=subprocess.check_output(["ffmpeg","-v","error","-ss","0.5","-i",str(path),
+                "-vf","crop=2:2:180:4,scale=1:1,format=rgb24","-frames:v","1","-f","rawvideo","-"])
+            if zoom==1:self.assertGreater(pixel[0],pixel[2]+100)
+            else:self.assertGreater(pixel[2],pixel[0]+100)
+
     def test_invalid_ranges_and_corrupt_media(self):
         route = f"/api/render/{self.media['id']}"
         self.assertEqual(self.client.post(route, json={"start": 3, "end": 2}).status_code, 422)

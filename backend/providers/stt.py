@@ -225,7 +225,7 @@ def _request(provider: str, audio: Path, language: str, check, transport=None) -
 
 
 def transcribe_external(provider: str, use_fallback: bool, audio: Path, duration: float,
-                        language: str, check, report, transport=None) -> dict:
+                        language: str, check, report, transport=None, reserve=None, settle=None) -> dict:
     """Run only an explicitly selected provider; optional bounded cross-provider failover."""
     if provider not in CLOUD_PROVIDERS:
         raise STTError("Provider STT tidak valid.")
@@ -241,10 +241,12 @@ def transcribe_external(provider: str, use_fallback: bool, audio: Path, duration
         check()
         started = time.monotonic()
         report(12 if i == 0 else 62, f"Mengirim audio saja ke {LABELS[selected]} · menunggu respons STT")
+        event = reserve(selected, duration) if reserve else None
         try:
             payload = _request(selected, audio, language, check, transport)
             result = _normalize(selected, payload, duration, language)
         except STTError as exc:
+            if settle: settle(event, "failed")
             attempts.append({"provider": selected, "status": "failed", "elapsed_seconds": round(time.monotonic() - started, 2)})
             if i + 1 < len(route) and exc.fallback_ok:
                 warnings.append(f"{exc} Mencoba provider cadangan.")
@@ -252,6 +254,10 @@ def transcribe_external(provider: str, use_fallback: bool, audio: Path, duration
             if warnings:
                 raise STTError(" ".join(warnings + [str(exc)])) from None
             raise
+        except BaseException:
+            if settle: settle(event, "unknown")
+            raise
+        if settle: settle(event, "ok")
         attempts.append({"provider": selected, "status": "ok", "elapsed_seconds": round(time.monotonic() - started, 2)})
         result.update(requested_provider=provider, attempts=attempts, source_duration_seconds=round(duration, 3), audio_bytes=audio.stat().st_size,
                       warnings=warnings + result["warnings"])

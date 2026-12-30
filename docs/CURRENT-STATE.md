@@ -1,14 +1,14 @@
-# Kondisi terakhir — v0.7.2 (30 Desember 2026)
+# Kondisi terakhir — v0.7.4 (30 Desember 2026)
 
-Baseline patch v0.7.1 private main commit c4a3f6c516d9c8516d395411c9961d5f2176bb46, tree 9ab8515e37ff160a0b216eca1c706d3c5a733bae diverifikasi identik dengan checkout sebelum patch. Scope Aulya: personal clipper 0.7.x, tanpa login aplikasi, billing, akun, multi-tenant, public deployment atau v0.8–v1.0.
+Baseline v0.7.2 private main 5710798bbce4cbde59e802786c2a5d456282e656, tree 353a2116795e63d5c81b45543e8acaa399d54ef9 identik checkout sebelum patch. Scope Aulya: personal clipper, tidak ada akun aplikasi, login, SaaS billing, multi-tenant, public exposure atau v0.8–v1.0.
 
-## Implemented
-- Hermes AI Director opsional: fixed loopback Runs API, dedicated profile alias, read-only preflight toolsets/capabilities, one paid admission per job + intent/run ID checkpoint, bounded poll/stop, local fallback. OpenCode Go DeepSeek V4.1 Flash primary dan Vercel Token Pass-scoped AI Gateway DeepSeek V4.1 Flash 1214 fallback melalui template Hermes; belum live. Provider/model aktual dari Hermes runtime hanya diterima bila di allowlist. Tidak ada LLM bypass/direct. Max24 kandidat cue-bounded; strict ID, skor int, enum reason, strict nonoverlap. No new timestamps/title/facts/FFmpeg instructions. Audit result + UI route and token counts if reported. Default Smart/local; opt-in explicit.
-- STT v0.7.1: Deepgram Nova-3 + ElevenLabs Scribe v3 FLAC audio-only, cues/speaker/word timing, opt-in cloud fallback, fresh mode, ASR checkpoint. SRT/Whisper legacy tetap.
-- v0.6 tracking landmark/VAD/Haar, speaker estimate, Cinematic motion, subtitle & crop; v0.7 queue/job checkpoints, Pustaka, per-clip MP4/SRT/TXT/manifest, render profiles, safe area, draft schema7. Loopback Host/Origin guard, single server/worker.
+## Implemented in this patch
+- v0.7.3: smarter editorial candidates, strict nonoverlap/duplicate screening, grounded bounded cutaway options, Hermes selection by existing IDs only; freeze candidate pool before submit. Audio diarization + independently supported in-shot mouth evidence (not identity), separate counts, smart zoom, quality flags + grounded description. Existing video/caption/motion, ZIP and checkpoints preserved.
+- v0.7.4: server-owned Control Center defaults/usage/rates, provider configuration vs observed outcomes, explicit read-only Hermes profile preflight; 120 minutes external audio, 20 Hermes runs UTC day by default, adjustable; attempts counted before call, crash/resume conservative, no key in UI, partial estimate optional only. Current-control quality flags across recent jobs, no automatic external calls.
+- See ADVANCED-CLIPPING.md and AI-CONTROL-CENTER.md; previous v0.7.2 documented in QA-REPORT-v0.7.2.md.
 
-## Verified / batas
-53 Python tests lulus (41 sebelumnya + 12 Hermes), 26 JS engine assertions + 2 UI DOM-control suites. Actual FFmpeg/ZIP hasil mock Hermes/STT, strict rejection, preflight fail closed, stop request/cancel, state reuse, no automatic resubmission after unknown admission. Hermes service asli, provider accounts, scoped key entitlement/billing, real fallback failover/timing, benchmark kualitas belum diuji; tidak ada API key pengguna atau live cost. Browser visual terbaru belum diuji; Windows fisik, raw podcast anotasi, diarization-to-face, GPU, VPS, exact Canvas/ASS parity, disk penuh belum. Preflight advertised toolsets bukan security sandbox; dedicated OS user/profile tanpa tools/plugins/MCP/secrets lain wajib.
+## Verification / boundaries
+See QA-REPORT.md for test counts and actual results. Real provider credentials, gateway entitlement/rates, live model accuracy, actual podcast quality, Windows physical laptop, VPS benchmark not confirmed. No claim of render parity at all pixel/zoom settings, or provider failover in real accounts. Default local/Smart, cloud opt-in. No user login; private access via loopback/network boundary is mandatory.
 
 ## Next
-v0.7.3: smarter editorial search/selection, grounded motion planning, fusion diarization audio dan face evidence; jangan mengubah fakta/timestamp sumber tanpa validasi. v0.7.4 control center/usage/quality, v0.7.5 private VPS resource/retention benchmark. GreenCloud shared CPU policy dan FFmpeg/private access perlu konfirmasi. Lihat HERMES-DIRECTOR, AI-PROVIDERS, ROADMAP, HANDOFF. Private main source of truth; jangan commit key/media/runtime/model.
+v0.7.5 deferred until owner buys VPS. Prepare private deployment only after confirmation: FFmpeg permission/sustained CPU policy, 4-core/8GB/60GB storage benchmark, retention and cleanup, secure private tunnel/VPN, real short live API tests with approval, backup of runtime including ai-control journal. No v0.8–v1.0.

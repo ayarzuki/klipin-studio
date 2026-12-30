@@ -44,3 +44,7 @@ Deepgram dan ElevenLabs menambah diarization audio dan timing per kata. Cue meny
 
 ## v0.7.2 Hermes
 Candidate pool curated, max24; local lexical focus/features and limited excerpt with truncation flag. Model selects existing IDs, short enum editorial reason and subjective score. Range/title/source facts immutable. Non-overlap strict; reject full invalid plan. Local fallback deterministic. No generation of motion plan or audio-to-face association yet; v0.7.3. See HERMES-DIRECTOR.md.
+
+
+## v0.7.3
+Grounded motion, lexical duplicate filter, more balanced candidate selection, audio/visual fusion and safe zoom; all heuristics not measured identity/accuracy. See ADVANCED-CLIPPING.md for limits.

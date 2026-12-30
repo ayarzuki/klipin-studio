@@ -106,10 +106,14 @@ def _candidate_pool(cues,duration,target,limit):
             closure=max(0.,min(1.,.22+.42*closed+.23*bool(RESOLUTION.search(ending))-.30*bool(DEAD_END.search(ending.rstrip('.!?')))))
             density=max(0.,min(1.,.30+.34*min(1,len(terms)/max(6,(b-a)*1.0))+.2*numeric+.14*('?' in opening and len(chunk)>1)-.20*bool(INTRO.search(txt))))
             fit=max(0.,1-abs(b-a-target)/max(target,1))
-            coverage=min(1.,spoken/max(.1,b-a))
-            base=.23*hook+.22*context+.24*closure+.17*density+.08*fit+.06*coverage
+            coverage=max(0.,min(1.,spoken/max(.1,b-a)))
+            answered='?' in opening and len(chunk)>1 and closed and not chunk[-1].endswith('?')
+            # Prefer an answered question and complete statements; penalize a dangling ending.
+            base=.21*hook+.22*context+.24*closure+.15*density+.10*fit+.08*coverage
+            base=max(0.,min(1.,base+.06*answered-.06*bool(DEAD_END.search(ending.rstrip('.!?')))))
             why=[]
             if HOOK.search(opening): why.append('pembuka menarik')
+            if answered: why.append('struktur tanya-jawab')
             if numeric: why.append('detail angka')
             if start_context and not OPEN_CONTEXT.search(opening): why.append('awal mandiri')
             if closed: why.append('akhir kalimat utuh')
@@ -117,7 +121,7 @@ def _candidate_pool(cues,duration,target,limit):
             if not why: why.append('kandidat berbatas cue')
             # literal excerpt, no generated title or semantic fact
             cand=dict(id=f'edit-{i+1}-{j+1}',start=round(a,3),end=round(b,3),title=phrase(opening,68),text=txt[:6000],reason=' · '.join(why),
-                      method='editorial',editorial=dict(hook=round(hook*100),context=round(context*100),closure=round(closure*100),density=round(density*100)),
+                      method='editorial',editorial=dict(hook=round(hook*100),context=round(context*100),closure=round(closure*100),density=round(density*100),coverage=round(coverage*100),duration_fit=round(fit*100),answer=100 if answered else 0),
                       _base=base,_first=' '.join(chunk[:2])[:700],_last=' '.join(chunk[-2:])[:700],_terms=terms)
             alternatives.append(cand)
         if alternatives:
@@ -140,7 +144,17 @@ def _candidate_pool(cues,duration,target,limit):
             if len(distinct)>=quota:break
         pool.extend(distinct)
         if len(distinct)<quota:pool.extend([v for v in ordered if v not in distinct][:quota-len(distinct)])
-    return sorted(pool,key=lambda v:-v['_base'])[:min(96,max(24,limit*12))]
+    # Guarantee best candidate per occupied time bucket before ranking the
+    # remainder; the previous global truncation could erase late topics.
+    ceiling=min(96,max(24,limit*12))
+    ordered=sorted(pool,key=lambda v:(-v['_base'],v['start'],v['id']))
+    first=[]; seen=set()
+    for item in ordered:
+        k=int(item['start']/bucket_width)
+        if k not in seen:
+            first.append(item);seen.add(k)
+    ids={v['id'] for v in first}
+    return (first+[v for v in ordered if v['id'] not in ids])[:ceiling]
 
 
 def rank_editorial(cues,duration,target,limit,mode,cache_dir,progress=lambda *args:None,focus=""):
@@ -178,13 +192,15 @@ def rank_editorial(cues,duration,target,limit,mode,cache_dir,progress=lambda *ar
             item['_base']=.7*item['_base']+.3*relevance
             item['editorial']['focus']=round(relevance*100)
             item['reason']+=' · kecocokan kata topik'
+    from .advanced import similarity as excerpt_similarity
     selected=[]; remaining=list(range(len(pool)))
     # Select based on editorial score and penalize repeated topic, never overlap.
     while remaining and len(selected)<limit:
         choices=[]
         for i in remaining:
             item=pool[i]
-            if any(max(item['start'],pool[j]['start'])<min(item['end'],pool[j]['end'])-.015 for j in selected):continue
+            if any(max(item['start'],pool[j]['start'])<min(item['end'],pool[j]['end']) for j in selected):continue
+            if any(excerpt_similarity(item['text'],pool[j]['text'])>=.82 for j in selected):continue
             similarity=0.
             for j in selected:
                 terms=item['_terms']; other=pool[j]['_terms']

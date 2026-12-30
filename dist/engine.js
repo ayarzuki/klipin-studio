@@ -538,6 +538,11 @@ export function groupCaptionWords(words,style="standard"){
   if(group.length)groups.push(group);return groups;
 }
 
+export function coverCrop(vw,vh,ratio,zoom=1,x=.5,y=.5){
+  const z=clamp(Number(zoom)||1,1,1.25);
+  const sw=Math.min(vw,vh*ratio)/z,sh=Math.min(vh,vw/ratio)/z;
+  return {sw,sh,sx:(vw-sw)*clamp(x,0,1),sy:(vh-sh)*clamp(y,0,1)};
+}
 export function drawFrame(ctx, video, state, time = video.currentTime || 0) {
   const { w, h } = dimensions(state);
   const canvas = ctx.canvas;
@@ -564,18 +569,7 @@ export function drawFrame(ctx, video, state, time = video.currentTime || 0) {
         vh * scale,
       );
     } else {
-      const ratio = w / h;
-      let sw = vw,
-        sh = vh,
-        sx = 0,
-        sy = 0;
-      if (vw / vh > ratio) {
-        sw = vh * ratio;
-        sx = (vw - sw) * cropAt(state.cropKeyframes, time, state.cropX);
-      } else {
-        sh = vw / ratio;
-        sy = (vh - sh) * cropAt(state.cropKeyframes, time, state.cropY ?? .5, "y");
-      }
+      const {sx,sy,sw,sh}=coverCrop(vw,vh,w/h,state.zoom,cropAt(state.cropKeyframes,time,state.cropX),cropAt(state.cropKeyframes,time,state.cropY??.5,"y"));
       ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
     }
   } else {

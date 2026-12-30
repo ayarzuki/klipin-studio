@@ -27,3 +27,5 @@ git push origin main
 ```
 
 Jangan commit secrets (.env, keys, config pribadi), footage/audio/transkrip, model weights, runtime journal, project data atau output besar. Demo original MP4/SRT dan portable preview rilis adalah source yang sengaja disertakan. Uji provider mock tanpa key; gunakan API keys env di server bila live. Lihat AI-PROVIDERS.md, HERMES-DIRECTOR.md dan AGENTS.md. Private repo bukan pengganti akses jaringan privat; jangan expose worker ke internet.
+
+Baseline v0.7.2 verified remote main 5710798bbce4cbde59e802786c2a5d456282e656 (tree 353a2116795e63d5c81b45543e8acaa399d54ef9). v0.7.3 dan v0.7.4 dikembangkan satu rangkaian patch, dengan changelog terpisah; gunakan main terbaru.

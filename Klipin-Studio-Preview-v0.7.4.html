@@ -3925,6 +3925,12 @@ select:focus-visible {
 .director-route span:not(.director-arrow){border:1px solid #423e46;background:#25232a;padding:5px 8px;border-radius:6px}
 .director-arrow{color:#d28e83}
 
+.quality-flag{display:block;color:#e8b977;font-size:11px;line-height:1.45;margin-top:5px}.clip-excerpt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;opacity:.7}
+
+.control-dialog{width:min(880px,calc(100vw - 28px));max-height:90vh;overflow:auto}
+.control-dialog h3{font-size:14px;margin:20px 0 10px}.control-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0}.control-heading h3{margin:0}
+.control-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.control-metric{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.035)}.control-metric strong{font-size:19px}.control-metric small,.control-provider small{font-size:11px;opacity:.7;display:block;line-height:1.5}.control-metric span{font-size:11px;opacity:.8}.control-providers{display:grid;grid-template-columns:1fr 1fr;gap:7px}.control-provider{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:9px 12px;border:1px solid rgba(255,255,255,.10);border-radius:8px;font-size:12px}.control-provider-status{text-align:right;flex-shrink:0}.control-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.control-fields label{display:flex;flex-direction:column;gap:4px;font-size:12px}.control-fields .stt-toggle{flex-direction:row;align-items:center}.control-fields input:not([type=checkbox]),.control-fields select{width:100%;min-width:0}.control-rates{margin-top:16px;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:12px}.control-rates summary{cursor:pointer;font-size:13px}.control-dialog [hidden]{display:none!important}@media(max-width:720px){.control-metrics{grid-template-columns:1fr 1fr}.control-providers{grid-template-columns:1fr}.control-provider-status{flex-shrink:1}}@media(max-width:400px){.control-fields{grid-template-columns:1fr}}
+
 </style>
   </head>
   <body>
@@ -4036,6 +4042,9 @@ select:focus-visible {
         <button type="button" class="nav-item" id="navLibrary" title="Pustaka lokal">
           <svg><use href="#i-folder" /></svg><span>Pustaka</span>
         </button>
+        <button type="button" class="nav-item" id="navControl" title="AI Control Center">
+          <svg><use href="#i-motion" /></svg><span>AI Control</span>
+        </button>
         <button type="button" class="nav-item" id="navGuide">
           <svg><use href="#i-book" /></svg><span>Panduan</span>
         </button>
@@ -4046,7 +4055,7 @@ select:focus-visible {
         </div>
         <p>Videomu tetap milikmu.</p>
         <span>Pengeditan browser dilakukan di perangkat ini.</span>
-        <div class="version-label">KLIPIN STUDIO <span>v0.7.2</span></div>
+        <div class="version-label">KLIPIN STUDIO <span>v0.7.4</span></div>
       </div>
     </aside>
 
@@ -4364,6 +4373,8 @@ select:focus-visible {
                 />
                 <div class="range-heading"><label for="cropY">Posisi vertikal</label><span id="cropYValue">50%</span></div>
                 <input type="range" id="cropY" min="0" max="100" value="50" aria-label="Posisi crop vertikal" />
+                <div class="range-heading"><label for="zoom">Zoom cover</label><span id="zoomValue">100%</span></div>
+                <input type="range" id="zoom" min="100" max="125" value="100" aria-label="Zoom cover" />
                 <span class="setting-help"
                   >Geser untuk crop manual. Untuk koreksi tracking tanpa menghapus jalur, edit keyframe.</span
                 ><button
@@ -4825,6 +4836,7 @@ select:focus-visible {
         <p id="directorStatus" class="stt-status" role="status"></p>
       </div>
       <div class="auto-options">
+        <label><input type="checkbox" id="autoZoom" checked /><span>Smart zoom konservatif<small>Hanya wajah tunggal stabil; maksimum otomatis 112%</small></span></label>
         <label
           ><input type="checkbox" id="autoTrack" checked /><span
             >Framing otomatis
@@ -4887,6 +4899,42 @@ select:focus-visible {
       <button type="button" class="button danger" id="stopLocalJob" hidden>Hentikan proses</button>
     </dialog>
 
+    <dialog id="controlDialog" class="dialog workflow-dialog control-dialog">
+      <div class="dialog-heading"><div><h2>AI Control Center</h2><p class="dialog-intro">Rute AI, penggunaan harian, dan preset personal.</p></div><button class="icon-button" data-close="controlDialog" aria-label="Tutup AI Control"><svg><use href="#i-close" /></svg></button></div>
+      <p id="controlMessage" class="stt-status" role="status">Memuat pengaturan…</p>
+      <section id="controlBody" hidden>
+        <div id="controlMetrics" class="control-metrics"></div>
+        <div class="control-heading"><h3>Status provider</h3><button id="controlCheck" class="button secondary compact">Periksa profil Hermes</button></div>
+        <div id="controlProviders" class="control-providers"></div>
+        <p class="stt-status">Status konfigurasi bukan konektivitas. Riwayat aktual hanya dari permintaan Klipin; probe Hermes lokal tidak menguji gateway.</p>
+        <h3>Default workflow</h3>
+        <div class="control-fields">
+          <label>Speech-to-text<select id="ctlStt"><option value="local">Whisper lokal</option><option value="deepgram">Deepgram Nova-3</option><option value="elevenlabs">ElevenLabs Scribe v3</option></select></label>
+          <label>Seleksi klip<select id="ctlRanking"><option value="smart">Smart lokal</option><option value="editorial">Editorial lokal</option><option value="ollama">Ollama lokal</option><option value="hermes">Hermes Director</option></select></label>
+          <label>Profil render<select id="ctlProfile"><option value="fast">Cepat</option><option value="balanced">Seimbang</option><option value="quality">Kualitas</option></select></label>
+          <label>Resolusi<select id="ctlWidth"><option value="360">360p</option><option value="720">720p</option><option value="1080">1080p</option></select></label>
+          <label class="stt-toggle"><input type="checkbox" id="ctlFallback">Cloud fallback jika tersedia</label>
+          <label class="stt-toggle"><input type="checkbox" id="ctlReview">Tinjau klip sebelum render</label>
+        </div>
+        <h3>Batas harian UTC</h3><p class="stt-status">0 menonaktifkan panggilan baru. Percobaan gagal dan cadangan tetap dihitung; bukan batas tagihan provider.</p>
+        <div class="control-fields">
+          <label>Menit audio STT gabungan<input id="ctlAudio" type="number" min="0" max="1440" step="0.5"></label>
+          <label>Run Hermes<input id="ctlRuns" type="number" min="0" max="1000" step="1"></label>
+        </div>
+        <details class="control-rates"><summary>Tarif opsional untuk estimasi USD</summary><p class="stt-status">Masukkan tarif efektif akunmu sendiri. Kosong = tidak diketahui. Bukan tagihan; biaya subscription, cache, retry internal dan biaya lain tidak tercakup.</p>
+          <div class="control-fields">
+            <label>Deepgram / jam audio<input id="ctlDgRate" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+            <label>ElevenLabs / jam audio<input id="ctlElRate" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+            <label>Go / 1 juta input token<input id="ctlGoIn" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+            <label>Go / 1 juta output token<input id="ctlGoOut" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+            <label>Vercel / 1 juta input token<input id="ctlVeIn" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+            <label>Vercel / 1 juta output token<input id="ctlVeOut" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+          </div>
+        </details>
+        <div class="control-heading"><button id="controlSave" class="button primary">Simpan &amp; gunakan default</button><button id="controlRefresh" class="button secondary">Segarkan riwayat</button></div>
+        <h3>Aktivitas API terbaru</h3><div id="controlEvents" class="workflow-list"></div>
+      </section>
+    </dialog>
     <dialog id="jobsDialog" class="dialog workflow-dialog">
       <div class="dialog-heading"><div><h2>Antrean pekerjaan</h2><p class="dialog-intro">Riwayat proses lokal dan checkpoint yang dapat dilanjutkan.</p></div><button class="icon-button" data-close="jobsDialog" aria-label="Tutup antrean"><svg><use href="#i-close" /></svg></button></div>
       <div class="workflow-toolbar"><span id="jobsSummary" class="muted">Memuat antrean…</span><button id="refreshJobs" class="button secondary compact">Segarkan</button></div>
@@ -5663,6 +5711,11 @@ function groupCaptionWords(words,style="standard"){
   if(group.length)groups.push(group);return groups;
 }
 
+function coverCrop(vw,vh,ratio,zoom=1,x=.5,y=.5){
+  const z=clamp(Number(zoom)||1,1,1.25);
+  const sw=Math.min(vw,vh*ratio)/z,sh=Math.min(vh,vw/ratio)/z;
+  return {sw,sh,sx:(vw-sw)*clamp(x,0,1),sy:(vh-sh)*clamp(y,0,1)};
+}
 function drawFrame(ctx, video, state, time = video.currentTime || 0) {
   const { w, h } = dimensions(state);
   const canvas = ctx.canvas;
@@ -5689,18 +5742,7 @@ function drawFrame(ctx, video, state, time = video.currentTime || 0) {
         vh * scale,
       );
     } else {
-      const ratio = w / h;
-      let sw = vw,
-        sh = vh,
-        sx = 0,
-        sy = 0;
-      if (vw / vh > ratio) {
-        sw = vh * ratio;
-        sx = (vw - sw) * cropAt(state.cropKeyframes, time, state.cropX);
-      } else {
-        sh = vw / ratio;
-        sy = (vh - sh) * cropAt(state.cropKeyframes, time, state.cropY ?? .5, "y");
-      }
+      const {sx,sy,sw,sh}=coverCrop(vw,vh,w/h,state.zoom,cropAt(state.cropKeyframes,time,state.cropX),cropAt(state.cropKeyframes,time,state.cropY??.5,"y"));
       ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
     }
   } else {
@@ -6313,7 +6355,7 @@ async function exportVideo(
   }
 }
 
-return {formatTime, parseSRT, toSRT, proposeClips, buildMotionCards, downloadBlob, loadBroll, cropAt, comparisonScale, percentageValue, groupCaptionWords, drawFrame, createRenderer, exportVideo};
+return {formatTime, parseSRT, toSRT, proposeClips, buildMotionCards, downloadBlob, loadBroll, cropAt, comparisonScale, percentageValue, groupCaptionWords, coverCrop, drawFrame, createRenderer, exportVideo};
 })();
 (()=>{
 const {
@@ -6346,12 +6388,14 @@ function readPreset(){
       framingMode:["speaker","light","face"].includes(p.framingMode)?p.framingMode:"speaker"};
   }catch{return null;}
 }
+let controlDefaults = null;
 const fresh = () => ({
   start: 0,
   end: 0,
   aspect: "9:16",
   cropX: 0.5,
   cropY: 0.5,
+  zoom: 1,
   captionGroup: "punch",
   captionPosition: "safe",
   renderProfile: "balanced",
@@ -6373,6 +6417,7 @@ const fresh = () => ({
   width: 720,
   normalizeAudio: true,
   ...(readPreset()||{}),
+  ...(controlDefaults ? {width:controlDefaults.width,renderProfile:controlDefaults.render_profile}:{}),
 });
 let state = fresh(),
   source = null,
@@ -6588,6 +6633,7 @@ function saveMomentPlan() {
     tracking: structuredClone(state.trackingInfo),
     cropX: state.cropX,
     cropY: state.cropY,
+    zoom: state.zoom,
     aspect: state.aspect,
     motionCards: structuredClone(state.motionCards),
   });
@@ -6599,6 +6645,7 @@ function activateMoment(c) {
   state.cropKeyframes =
     c.aspect === state.aspect ? structuredClone(c.cropKeyframes || []) : [];
   state.trackingInfo = c.aspect === state.aspect ? structuredClone(c.tracking || null) : null;
+  state.zoom = c.automatic && c.aspect === state.aspect ? clamp(Number(c.zoom)||1,1,1.25) : 1;
   if (c.automatic) {
     state.cropX = c.aspect === state.aspect ? (c.cropX ?? 0.5) : 0.5;
     state.cropY = c.aspect === state.aspect ? (c.cropY ?? 0.5) : 0.5;
@@ -6641,6 +6688,7 @@ function showAutoResult(result) {
     : `${result.clips.length} rencana klip`;
   $("autoStatusDetail").textContent =
     `${choices[result.transcript_method] || "Transkrip"} · ${methods[result.clipping_method] || "clipping"} · ${result.clips.filter(c=>c.tracking?.vision_method==="mediapipe-landmark").length} klip neural landmark · ${av} klip dengan bukti speaker AV · ${switches} pergantian estimasi · ${detected} klip dengan wajah · ${cards} motion cards`;
+  if(result.quality) $("autoStatusDetail").textContent += ` · ${result.quality.review_count} klip ditandai untuk tinjauan`;
   const director=result.director;
   if(director?.status==="ok"){
     const route=director.provider==="opencode-go"?"OpenCode Go":director.provider==="ai-gateway"?"Vercel AI Gateway":"Provider tidak diketahui";
@@ -6741,6 +6789,13 @@ function momentList() {
             `${track} · ${c.motionCards?.length || 0} motion`,
           ),
         );
+      }
+      if(c.quality){
+        const labels={no_grounded_transcript:"Tanpa kutipan utuh",low_caption_coverage:"Cakupan subtitle rendah",dependent_opening:"Pembuka perlu konteks",review_ending:"Cek akhir kalimat",no_face_evidence:"Wajah belum terdeteksi",ambiguous_speaker:"Speaker ambigu",no_safe_motion:"Tidak ada motion yang aman"};
+        if(c.quality.flags?.length) copy.append(el("span","quality-flag",c.quality.flags.map(f=>labels[f]||f).join(" · ")));
+        if(c.quality.description) copy.append(el("p","clip-excerpt",c.quality.description));
+        if(c.tracking?.fusion_samples) copy.append(el("span","editorial-signals",`Fusion diarization: ${c.tracking.fusion_samples} sampel (estimasi)`));
+        if(c.zoom>1) copy.append(el("span","editorial-signals",`Smart zoom ${Math.round(c.zoom*100)}%`));
       }
       button.onclick = () => activateMoment(c);
       row.append(checkbox, button);
@@ -6851,6 +6906,7 @@ function sync() {
   $("cropY").value=Math.round(state.cropY*100);
   $("cropY").disabled=state.fit==="contain";
   $("cropYValue").textContent=$("cropY").value+"%";
+  $("zoom").value=Math.round(state.zoom*100); $("zoom").disabled=state.fit==="contain"; $("zoomValue").textContent=$("zoom").value+"%";
   $("editKeyframes").disabled=!valid()||state.fit==="contain";
   $("captionGroup").value=state.captionGroup;
   $("captionPosition").value=state.captionPosition;
@@ -7028,6 +7084,7 @@ all("[data-aspect]").forEach(
   (b) =>
     (b.onclick = () => {
       state.aspect = b.dataset.aspect;
+      state.zoom = 1;
       state.cropKeyframes = [];
       state.trackingInfo = null;
       momentList();
@@ -7043,6 +7100,7 @@ all("[data-theme]").forEach(
 );
 $("fitMode").onchange = () => {
   state.fit = $("fitMode").value;
+  state.zoom = 1;
   state.cropKeyframes = [];
   state.trackingInfo = null;
   sync();
@@ -7060,6 +7118,7 @@ $("cropY").oninput=()=>{
   state.cropY=Number($("cropY").value)/100;state.cropKeyframes=[];state.trackingInfo=null;
   $("cropYValue").textContent=$("cropY").value+"%";$("trackingStatus").textContent="Crop manual";tracks();renderer.render();
 };
+$("zoom").oninput=()=>{state.zoom=Number($("zoom").value)/100;state.cropKeyframes=[];state.trackingInfo=null; $("zoomValue").textContent=$("zoom").value+"%"; $("trackingStatus").textContent="Zoom manual";tracks();renderer.render();};
 $("captionGroup").onchange=()=>{state.captionGroup=$("captionGroup").value;renderer.render();};
 $("captionPosition").onchange=()=>{state.captionPosition=$("captionPosition").value;renderer.render();};
 $("showSafeGuide").onchange=()=>sync();
@@ -7071,7 +7130,7 @@ $("savePreset").onclick=()=>{
 };
 $("applyPreset").onclick=()=>{
   const preset=readPreset();if(!preset)return;
-  if(preset.aspect!==state.aspect){state.cropKeyframes=[];state.trackingInfo=null;}
+  if(preset.aspect!==state.aspect){state.cropKeyframes=[];state.trackingInfo=null;state.zoom=1;}
   Object.assign(state,preset);sync();toast("Preset pribadi diterapkan.","success");
 };
 function openKeyframes(time=video.currentTime){
@@ -7518,6 +7577,7 @@ $("startAuto").onclick = () => {
     aspect: state.aspect,
     theme: state.theme,
     faceTracking: $("autoTrack").checked,
+    smartZoom: $("autoZoom").checked,
     motionEnabled: $("autoGraphics").checked,
     captionsEnabled: state.captionsEnabled,
     wordHighlight: state.wordHighlight,
@@ -7561,6 +7621,7 @@ $("autoFrame").onclick = () =>
       json({ start: state.start, end: state.end, aspect: state.aspect, mode: state.framingMode }),
     );
     const result = await poll(j.job_id);
+    state.zoom = 1;
     state.cropKeyframes = result.detections ? result.keyframes : [];
     state.trackingInfo = result;
     sync();
@@ -7815,6 +7876,7 @@ $("batchExport").onclick = () =>
           end: c.end,
           title: c.automatic ? c.overlayTitle || "" : c.title.slice(0, 100),
           clipName: c.title.slice(0,150),
+          groundedDelivery: !!c.automatic,
           cropKeyframes:
             activeMoment === c.id
               ? state.cropKeyframes
@@ -7824,6 +7886,7 @@ $("batchExport").onclick = () =>
           cropX:
             c.aspect === state.aspect ? (c.cropX ?? state.cropX) : state.cropX,
           cropY: c.aspect === state.aspect ? (c.cropY ?? state.cropY) : state.cropY,
+          zoom: c.aspect === state.aspect ? (c.zoom ?? 1) : 1,
           motionCards: c.automatic ? c.motionCards || [] : state.motionCards,
         }),
       );
@@ -7929,6 +7992,7 @@ function applyProject(p, sourceLoaded = false) {
   state.fit = state.fit === "contain" ? "contain" : "cover";
   state.cropX = clamp(Number(state.cropX) || 0, 0, 1);
   state.cropY=clamp(Number.isFinite(Number(state.cropY))?Number(state.cropY):.5,0,1);
+  state.zoom=clamp(Number(state.zoom)||1,1,1.25);
   state.captionPosition=p.schema<7?"standard":state.captionPosition==="safe"?"safe":"standard";
   state.renderProfile=["fast","balanced","quality"].includes(state.renderProfile)?state.renderProfile:"balanced";
   state.captionGroup=p.schema<6?"standard":state.captionGroup==="standard"?"standard":"punch";
@@ -8053,6 +8117,7 @@ async function checkHealth() {
     el("span", "status-light"),
     document.createTextNode(health.ffmpeg ? "Mesin lokal" : "Mode browser"),
   );
+  if(health.version==="0.7.4"){try{const control=await api("/api/control");applyControlDefaults(control.settings);}catch{/* Existing workflow remains available. */}}
   refreshJobBadge();
   $("modeNote").textContent = health.ffmpeg
     ? `Mesin lokal aktif. MP4 siap · STT ${["local","deepgram","elevenlabs"].filter(sttConfigured).map(p=>sttLabels[p]).join(", ") || "opsional"} · Framing ${health.vision_available ? "terpasang" : "opsional"} · Embedding multilingual ${health.embedding_supported ? "paket siap" : "opsional"}.`
@@ -8060,7 +8125,7 @@ async function checkHealth() {
   updateActions();
 }
 // Local workflow. The portable editor still works without a local worker.
-const localReady=()=>["0.7.0","0.7.1","0.7.2"].includes(health.version)&&health.mode==="local";
+const localReady=()=>["0.7.0","0.7.1","0.7.2","0.7.3","0.7.4"].includes(health.version)&&health.mode==="local";
 const jobLabels={auto:"Auto clipping",transcribe:"Transkripsi",rank:"Seleksi klip",track:"Framing",render:"Render MP4",batch:"Batch ekspor"};
 const jobStatuses={queued:"Antrean",running:"Berjalan",cancelling:"Membatalkan",cancelled:"Dibatalkan",interrupted:"Terhenti",done:"Selesai",error:"Gagal"};
 const runningJob=j=>["queued","running","cancelling"].includes(j.status);
@@ -8185,6 +8250,69 @@ $("saveExportDirectory").onclick=async()=>{try{
   await api("/api/preferences",{...json({export_directory:$("exportDirectory").value.trim()}),method:"PUT"});
   toast("Folder ekspor tersimpan.","success");await refreshLibrary();
 }catch(e){toast(e.message,"error");}};
+// Server-owned defaults and accounting; no API keys in the browser.
+const ctlFields={stt_provider:"ctlStt",ranking_mode:"ctlRanking",render_profile:"ctlProfile",width:"ctlWidth",stt_fallback:"ctlFallback",review_first:"ctlReview",audio_daily_minutes:"ctlAudio",hermes_daily_runs:"ctlRuns",deepgram_usd_hour:"ctlDgRate",elevenlabs_usd_hour:"ctlElRate",go_input_usd_million:"ctlGoIn",go_output_usd_million:"ctlGoOut",vercel_input_usd_million:"ctlVeIn",vercel_output_usd_million:"ctlVeOut"};
+const ctlNames={deepgram:"Deepgram",elevenlabs:"ElevenLabs",hermes:"Hermes Director","opencode-go":"OpenCode Go","ai-gateway":"Vercel Token Pass",local:"Whisper lokal"};
+const ctlStatus={ok:"Respons diterima",failed:"Gagal",unknown:"Tidak pasti",pending:"Tertunda / belum pasti"};
+function applyControlDefaults(settings){
+  if(!settings)return;
+  controlDefaults=settings;
+  sttInitialized=true;
+  for(const k of ["ai","auto"]){$(k+"Provider").value=settings.stt_provider;$(k+"ProviderFallback").checked=settings.stt_fallback;}
+  $("autoRankMode").value=settings.ranking_mode;
+  $("autoRender").checked=!settings.review_first;
+  state.renderProfile=settings.render_profile;state.width=settings.width;
+  sync();syncSttControls();syncDirectorControls();
+}
+function controlMetric(label,value,detail){
+  const node=el("div","control-metric");node.append(el("span","",label),el("strong","",value),el("small","",detail));return node;
+}
+async function refreshControl(){
+  $("controlMessage").textContent="Memuat AI Control Center…";
+  $("controlBody").hidden=true;
+  if(health.version!=="0.7.4"){$("controlMessage").textContent="AI Control Center membutuhkan server lokal v0.7.4. Mode browser tetap tersedia.";return;}
+  try{
+    const d=await api("/api/control"), t=d.today, q=d.quality, settings=d.settings;
+    for(const [key,id] of Object.entries(ctlFields)){const field=$(id);if(field.type==="checkbox")field.checked=settings[key];else field.value=settings[key]??"";}
+    $("controlMetrics").replaceChildren(
+      controlMetric("Audio eksternal", (t.audio_seconds/60).toFixed(1)+" menit", "Batas "+settings.audio_daily_minutes+" menit · termasuk percobaan"),
+      controlMetric("Run Hermes", t.hermes_runs+" / "+settings.hermes_daily_runs, t.reported_tokens.toLocaleString("id-ID")+" token dilaporkan · "+t.unknown_token_runs+" run tanpa total"),
+      controlMetric("Estimasi parsial",t.estimated_usd==null?"—":"$"+t.estimated_usd.toFixed(4),t.estimate_unknown_count+" percobaan tanpa estimasi · bukan tagihan"),
+      controlMetric("Perlu review",q.review_clips+" / "+q.total_clips,"Klip bertanda · "+q.failed_jobs+" job gagal (maks. 100 job terbaru)")
+    );
+    const configured=d.hermes.configured;
+    const rows=[["local",d.providers.local.configured,"Whisper CPU"],["deepgram",d.providers.deepgram.configured,"Nova-3"],["elevenlabs",d.providers.elevenlabs.configured,"Scribe v3"],["hermes",configured,"Dedicated local profile"],["opencode-go",configured,"Rute primary template · DeepSeek V4.1 Flash"],["ai-gateway",configured,"Rute fallback template · tidak memverifikasi token"]];
+    $("controlProviders").replaceChildren(...rows.map(([p,ready,model])=>{
+      const row=el("div","control-provider"), copy=el("div");copy.append(el("strong","",ctlNames[p]),el("small","",model));const observed=d.observed[p];
+      const status=el("div","control-provider-status");status.append(el("span",ready?"director-badge":"",ready?(p==="opencode-go"||p==="ai-gateway"?"Rute profil":"Terkonfigurasi"):"Belum dikonfigurasi"),el("small","",observed?ctlStatus[observed.status]+" · "+stamp(observed.at):"Belum ada observasi"));
+      row.append(copy,status);return row;
+    }));
+    $("controlCheck").disabled=!configured;
+    $("controlEvents").replaceChildren(...(d.recent.length?d.recent.map(e=>{
+      const row=el("div","control-provider"), copy=el("div");copy.append(el("strong","",ctlNames[e.provider]+(e.route?" → "+ctlNames[e.route]:"")),el("small","",stamp(e.created_at)+" · "+(e.audio_seconds? (e.audio_seconds/60).toFixed(2)+" menit audio":(e.usage.total_tokens??"—")+" token")+" · job "+e.job_id.slice(0,8)));
+      row.append(copy,el("span","",ctlStatus[e.status]||e.status));return row;
+    }):[el("p","dialog-intro","Belum ada panggilan API tercatat sejak v0.7.4.")]));
+    $("controlMessage").textContent="Periode "+d.day+" (UTC). Data persisten pada server; tidak memeriksa saldo provider.";
+    $("controlBody").hidden=false;
+  }catch(e){$("controlMessage").textContent=e.message;}
+}
+$("navControl").onclick=()=>{dialog("controlDialog");refreshControl();};
+$("controlRefresh").onclick=refreshControl;
+$("controlCheck").onclick=async()=>{const b=$("controlCheck");b.disabled=true;try{
+  await api("/api/control/hermes-check",json({}));$("controlMessage").textContent="Profil Hermes lokal lolos preflight. Koneksi OpenCode/Vercel dan kuota belum diuji.";
+}catch(e){$("controlMessage").textContent=e.message;}finally{b.disabled=false;}};
+$("controlSave").onclick=async()=>{
+  const payload={};
+  for(const [key,id] of Object.entries(ctlFields)){
+    const field=$(id);
+    if(!field.checkValidity()){field.reportValidity();return;}
+    payload[key]=field.type==="checkbox"?field.checked:field.type==="number"||key==="width"?(field.value===""?(key.includes("_usd_")?null:undefined):Number(field.value)):field.value;
+    if(payload[key]===undefined){$("controlMessage").textContent="Isi batas penggunaan harian.";return;}
+  }
+  $("controlSave").disabled=true;
+  try{const saved=await api("/api/control/settings",{...json(payload),method:"PUT"});applyControlDefaults(saved);await refreshControl();toast("Default AI dan batas harian tersimpan.","success");}
+  catch(e){$("controlMessage").textContent=e.message;}finally{$("controlSave").disabled=false;}
+};
 countProjects();
 sync();
 momentList();

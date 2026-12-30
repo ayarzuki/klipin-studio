@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 import subprocess
 from .jobs import capture
+from .fusion import SpeakerFusion
 
 
 def speech_intervals(path,start,end,cues=()):
@@ -95,6 +96,7 @@ def active_speaker_keyframes(path:Path,start,end,aspect,update,cues=()):
     if face.empty():cap.release();raise RuntimeError('Face detector tidak tersedia.')
     update(2,'Mendeteksi interval ucapan dengan audio lokal')
     spans,speech_method=speech_intervals(path,start,end,cues)
+    fusion=SpeakerFusion(cues,start,end,.012);face_heights=[]
     source_fps=cap.get(cv2.CAP_PROP_FPS) or 25.
     sample_fps=min(8.,720/max(.25,end-start)); stride=max(1,round(source_fps/sample_fps))
     count=max(1,math.ceil((end-start)*source_fps/stride))
@@ -116,7 +118,7 @@ def active_speaker_keyframes(path:Path,start,end,aspect,update,cues=()):
             shot=prior_thumb is not None and float(np.mean(abs(thumb-prior_thumb)))>48
             prior_thumb=thumb
             if shot:
-                tracks.clear(); chosen=pending=fallback_subject=None;votes=0;shots+=1;last_evidenced=None
+                tracks.clear(); chosen=pending=fallback_subject=None;votes=0;shots+=1;last_evidenced=None;fusion.reset()
             boxes=face.detectMultiScale(cv2.equalizeHist(gray),scaleFactor=1.1,minNeighbors=5,minSize=(25,25))
             if len(boxes):detections+=1
             if len(boxes)>1:multi+=1
@@ -130,7 +132,7 @@ def active_speaker_keyframes(path:Path,start,end,aspect,update,cues=()):
                     tid=next_id;next_id+=1; tracks[tid]={'patch':None,'history':deque(maxlen=5)}
                 tr=tracks[tid]; patch=cv2.resize(gray[y:y+h,x:x+w],(64,64),interpolation=cv2.INTER_AREA)
                 motion=mouth_activity(tr['patch'],patch)
-                tr.update(cx=cx,cy=cy,area=area,patch=patch,time=t)
+                tr.update(cx=cx,cy=cy,area=area,patch=patch,time=t,face_height=h/img.shape[0])
                 tr['history'].append(motion)
                 visible.append(tid)
             tracks={k:v for k,v in tracks.items() if t-v['time']<1.2}
@@ -140,16 +142,17 @@ def active_speaker_keyframes(path:Path,start,end,aspect,update,cues=()):
             old=chosen
             if chosen not in tracks:chosen=None
             chosen,pending,votes,evidence=select_speaker(scores,chosen,pending,votes,speech)
+            chosen,pending,votes,evidence,fused=fusion.step(t,scores,visible,chosen,evidence,speech,pending,votes)
             target=None
-            if evidence and chosen in visible:
-                target=chosen;active_samples+=1
+            if (evidence or fused) and chosen in visible:
+                target=chosen;active_samples+=int(evidence)
                 if last_evidenced is not None and last_evidenced!=chosen:switches+=1
                 last_evidenced=chosen
                 dt=stride/source_fps
-                if segments and segments[-1]['speaker']==chosen and t-segments[-1]['end']<=.30:
+                if segments and segments[-1]['speaker']==chosen and segments[-1].get('evidence')==('fusion' if fused else 'visual') and t-segments[-1]['end']<=.30:
                     segments[-1]['end']=round(min(end,t+dt),3);segments[-1]['samples']+=1
                 else:
-                    segments.append({'speaker':chosen,'start':round(t,3),'end':round(min(end,t+dt),3),'samples':1})
+                    segments.append({'speaker':chosen,'start':round(t,3),'end':round(min(end,t+dt),3),'samples':1,'evidence':'fusion' if fused else 'visual'})
             elif chosen in tracks and t-tracks[chosen]['time']<.80:
                 # Hold a recently occluded speaker before falling back to another face.
                 target=chosen;fallback_samples+=1
@@ -160,9 +163,10 @@ def active_speaker_keyframes(path:Path,start,end,aspect,update,cues=()):
             else:fallback_samples+=1
             if target is not None:
                 tr=tracks[target];cw=min(width,height*ratio);ch=min(height,width/ratio)
+                if len(visible)==1 and evidence:face_heights.append(tr['face_height'])
                 gx=max(0,min(1,(tr['cx']*width-cw*.5)/max(1,width-cw))) if width>cw+1 else .5
                 gy=max(0,min(1,(tr['cy']*height-ch*.38)/max(1,height-ch))) if height>ch+1 else .5
-                if not points or shot or (evidence and old!=chosen) or missed>4:prev_x,prev_y=gx,gy
+                if not points or shot or ((evidence or fused) and old!=chosen) or missed>4:prev_x,prev_y=gx,gy
                 else:prev_x,prev_y=.57*prev_x+.43*gx,.57*prev_y+.43*gy
                 fallback_subject=target;missed=0
             else:
@@ -178,6 +182,7 @@ def active_speaker_keyframes(path:Path,start,end,aspect,update,cues=()):
         return {'keyframes':compress_points(points),'samples':n,'detections':detections,'multi_face_samples':multi,'shot_changes':shots,'speech_samples':speech_samples,
                 'active_speaker_samples':active_samples,'speaker_switches':switches,'speaker_segments':segments[:160],
                 'fallback_samples':fallback_samples,'speech_method':speech_method,
+                'median_face_height':float(np.median(face_heights)) if face_heights else None,**fusion.summary(),
                 'method':'av-speaker' if active_samples else ('face-continuity' if detections else 'center'),
                 'note':'Estimasi pembicara aktif berdasarkan gerak mulut relatif dan interval ucapan. ID anonim lokal per shot; ketika ambigu, crop kontinuitas wajah.'}
     finally:cap.release()

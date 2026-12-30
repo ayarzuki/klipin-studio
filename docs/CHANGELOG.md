@@ -2,6 +2,17 @@
 
 Versi menggunakan versi produk, bukan versi deployment. Tulis entri baru paling atas pada tiap sesi.
 
+## 0.7.4 — 30 Desember 2026 — Personal AI Control Center
+- Sidebar AI Control: provider configuration vs observed outcomes, explicit Hermes read-only preflight, persistent route/defaults/presets, review-first, local guardrail 120 STT minutes and 20 Hermes admissions per UTC day by default, owner-editable including zero.
+- Atomic usage journal across jobs/restarts, separate provider fallback attempts, conservative unknown/pending accounting, no repeat admission for saved checkpoints. Rate snapshot & partial USD estimate only with owner-supplied rates and reported fields; no billing, credit, or balance API.
+- Review flags from recent jobs, failures, usage; no secrets, no public access/auth. See AI-CONTROL-CENTER, CURRENT-STATE, QA, HANDOFF. VPS deferred until owner ready.
+
+## 0.7.3 — 30 Desember 2026 — Advanced clipping
+- More diverse cue-bounded candidates, context/coverage/duration/closure heuristics, nonoverlap and lexical near-duplicate removal. Hermes optional selects existing motion IDs only; durable frozen pool. No new facts or generated times.
+- Grounded motion with conservative numeric caveats, maximum four cutaways and coverage budget. Within-shot diarization + independent mouth-motion evidence fusion, hysteresis/conflict/silence/reset safeguards, separate diagnostics.
+- Smart zoom up to 112% automatic on stable single face, manual 100–125% in preview and render. Quality review flags, literal excerpt and export description. No claim of measured viral potential or verified face identity.
+- Existing 53 tests passed before v0.7.4; combined regression and new tests in QA report. Docs/ADVANCED-CLIPPING.md.
+
 ## 0.7.2 — 30 Desember 2026 — Hermes AI Director
 - Optional rankingMode=hermes via authenticated loopback Runs API with dedicated profile. Config templates set OpenCode Go DeepSeek V4.1 Flash primary and AI Gateway Vercel Token Pass-scoped DeepSeek V4.1 Flash 1214 fallback. No direct LLM calls by Klipin.
 - Bounded 24 candidate alternatives, lexical focus, original ranges/title, strict JSON ID/int score/reason enum and nonoverlap. Invalid plan, unexpected route, timeout/offline → editorial lokal with warning.

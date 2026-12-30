@@ -7,6 +7,7 @@ import {
   comparisonScale,
   percentageValue,
   cropAt,
+  coverCrop,
   formatTime,
   groupCaptionWords,
 } from "../dist/engine.js";
@@ -78,3 +79,10 @@ assert.deepEqual(groupCaptionWords(timed,"standard").map(g=>g.length),[6,1]);
 assert.equal(groupCaptionWords([{start:0,end:.1,word:"A."},{start:.1,end:.3,word:"B"}],"punch").length,2);
 assert.equal(cropAt([],5,.23,"y"),.23);
 console.log("v0.6: empat pemeriksaan subtitle & crop lulus");
+
+const baseCrop=coverCrop(1920,1080,9/16,1,.5,.5), zoomed=coverCrop(1920,1080,9/16,1.12,.5,.5);
+assert.equal(baseCrop.sh,1080);
+assert.ok(zoomed.sw<baseCrop.sw&&zoomed.sh<baseCrop.sh);
+assert.equal(zoomed.sx+zoomed.sw/2,960);
+assert.equal(zoomed.sy+zoomed.sh/2,540);
+console.log("4 smart zoom crop assertions passed");

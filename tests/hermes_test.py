@@ -256,6 +256,10 @@ class HermesWorkflowTests(unittest.TestCase):
             self.assertEqual(result["clipping_method"],"hermes")
             self.assertIn("candidates",job["checkpoints"])
             self.assertIn("hermes-run",job["checkpoints"])
+            usage=c.get("/api/control").json()
+            self.assertEqual(usage["today"]["hermes_runs"],1)
+            self.assertEqual(usage["today"]["reported_tokens"],55)
+            self.assertEqual(usage["quality"]["reviewed_plans"],1)
             self.assertNotIn("private-fixture",self.fixture.payload["input"])
             with ZipFile(self.runtime/"exports"/result["export"]["filename"]) as z:
                 self.assertIsNone(z.testzip())
@@ -272,6 +276,7 @@ class HermesWorkflowTests(unittest.TestCase):
                 job=self.wait(c,jid)
                 self.assertEqual(job["status"],"done",job)
                 self.assertEqual(job["result"]["director"]["provider"],"opencode-go")
+                self.assertEqual(c.get("/api/control").json()["today"]["hermes_runs"],1)
         self.assertEqual(self.fixture.posts,1)
         self.assertNotIn(KEY,(journal/"request.json").read_text())
 

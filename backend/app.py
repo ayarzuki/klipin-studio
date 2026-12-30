@@ -16,6 +16,8 @@ from .intelligence import configured_model, semantic_rank, crop_keyframes, crop_
 from .automation import transcript_candidates, signal_candidates, plan_motion
 from .editorial import rank_editorial, embedding_supported, director_candidates
 from .providers import hermes
+from .control import ControlSettings, UsageLedger, AdmissionLimit
+from .advanced import motion_options, choose_motion, distinct_candidates, review, safe_zoom
 from .speaker import active_speaker_keyframes
 from .landmarks import smart_speaker_keyframes, landmark_supported
 from .captions import group_words
@@ -119,6 +121,7 @@ class RenderRequest(BaseModel):
     aspect: Literal["9:16", "1:1", "16:9"] = "9:16"
     cropX: float = Field(default=0.5, ge=0, le=1)
     cropY: float = Field(default=0.5, ge=0, le=1)
+    zoom: float = Field(default=1.0, ge=1, le=1.25)
     fit: Literal["cover", "contain"] = "cover"
     theme: Literal["studio", "bold", "clean"] = "studio"
     captions: list[Caption] = Field(default_factory=list, max_length=5000)
@@ -135,6 +138,7 @@ class RenderRequest(BaseModel):
     normalizeAudio: bool = False
     renderProfile: Literal["fast","balanced","quality"] = "balanced"
     clipName: str = Field(default="", max_length=150)
+    groundedDelivery: bool = False
     width: Literal[360, 720, 1080] = 720
 
     @model_validator(mode="after")
@@ -220,6 +224,7 @@ class AutoRequest(TranscribeRequest):
     captionGroup: Literal["standard","punch"] = "punch"
     captionPosition: Literal["standard","safe"] = "standard"
     focus: str = Field(default="",max_length=180)
+    smartZoom: bool = True
 
 
 def probe(path: Path) -> dict:
@@ -413,7 +418,7 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
         yield
         manager.shutdown()
 
-    app = FastAPI(title="Klipin Local Worker", version="0.7.2", docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
+    app = FastAPI(title="Klipin Local Worker", version="0.7.4", docs_url="/api/docs", redoc_url=None, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
     runtime = Path(data_dir or os.environ.get("KLIPIN_DATA_DIR") or default_runtime()).resolve()
     media_dir, export_dir, work_dir = [runtime / name for name in ("media", "exports", "jobs")]
@@ -421,6 +426,7 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
         directory.mkdir(parents=True, exist_ok=True)
     manager = JobManager(work_dir)
     library = PersonalLibrary(runtime,manager)
+    ledger = UsageLedger(runtime)
     app.state.runtime = runtime
     app.state.jobs = manager
 
@@ -481,8 +487,39 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
                 "stt_available": any(p["configured"] for p in providers.values()),
                 "stt_providers": providers, "stt_default_provider": default_provider(),
                 "hermes": hermes.status(),
-                "mode": "local", "version": "0.7.2", "auto_pipeline": True, "embedding_supported": embedding_supported(), "speaker_estimation": True, "landmark_available": landmark_supported(), "personal_local": True, "vision_available": importlib.util.find_spec("cv2") is not None, "semantic_configured": bool(configured_model()), "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
+                "mode": "local", "version": "0.7.4", "auto_pipeline": True, "embedding_supported": embedding_supported(), "speaker_estimation": True, "landmark_available": landmark_supported(), "personal_local": True, "vision_available": importlib.util.find_spec("cv2") is not None, "semantic_configured": bool(configured_model()), "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
                 "max_clip_seconds": MAX_CLIP_SECONDS}
+
+    @app.get("/api/control")
+    def control_status():
+        value = ledger.snapshot()
+        value["providers"] = stt_status()
+        value["hermes"] = hermes.status()
+        value["ollama_configured"] = bool(configured_model())
+        records = manager.list()[:100]
+        quality = {"recent_jobs":len(records), "failed_jobs":sum(r["status"]=="error" for r in records),
+                   "review_clips":0,"reviewed_plans":0,"total_clips":0}
+        for record in records:
+            if record.get("kind")=="auto" and record.get("status")=="done":
+                result = read_json(manager.folder(record["id"])/"result.json", {}) or {}
+                q = result.get("quality") or {}
+                if q:
+                    quality["review_clips"] += q.get("review_count",0)
+                    quality["total_clips"] += q.get("clip_count",0)
+                    quality["reviewed_plans"] += 1
+        value["quality"] = quality
+        return value
+
+    @app.put("/api/control/settings")
+    def control_settings(settings: ControlSettings):
+        return ledger.set(settings)
+
+    @app.post("/api/control/hermes-check")
+    def control_preflight():
+        try:
+            return hermes.check_profile(hermes_transport)
+        except hermes.DirectorError as exc:
+            raise HTTPException(503, str(exc)) from None
 
     @app.post("/api/upload")
     async def upload(file: UploadFile = File(...)):
@@ -585,11 +622,14 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
                     raise RuntimeError("Audio sumber kosong.")
                 result = transcribe_external(settings.provider, settings.providerFallback, audio,
                                             metadata["duration"], settings.language,
-                                            lambda: manager.check(job_id), report, stt_transport)
+                                            lambda: manager.check(job_id), report, stt_transport,
+                                            reserve=lambda provider, seconds: ledger.reserve(job_id,provider,seconds), settle=ledger.settle)
                 # Validate the shared caption schema before committing the paid result.
                 result["segments"] = [Caption.model_validate(c).model_dump() for c in result["segments"]]
                 manager.checkpoint(job_id, "asr", result)
                 return result
+            except AdmissionLimit as exc:
+                raise STTError(str(exc)) from None
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
                 raise RuntimeError("Ekstraksi audio untuk STT eksternal gagal.") from None
             finally:
@@ -708,7 +748,9 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
         if settings.fit == "cover":
             expr=crop_expression([p.model_dump() for p in settings.cropKeyframes],settings.start,settings.end,settings.cropX)
             expr_y=crop_expression([p.model_dump() for p in settings.cropKeyframes],settings.start,settings.end,settings.cropY,axis="y")
-            filters = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}:x='(in_w-out_w)*({expr})':y='(in_h-out_h)*({expr_y})',setsar=1"
+            # Same normalized crop mapping as Canvas; zoom is bounded and static per shot.
+            scaled_w=math.ceil(width*settings.zoom/2)*2; scaled_h=math.ceil(height*settings.zoom/2)*2
+            filters = f"scale={scaled_w}:{scaled_h}:force_original_aspect_ratio=increase,crop={width}:{height}:x='(in_w-out_w)*({expr})':y='(in_h-out_h)*({expr_y})',setsar=1"
         else:
             filters = f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0x11151c,setsar=1"
         duration = settings.end - settings.start
@@ -895,7 +937,18 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
         else:
             candidates=[]
             if settings.rankingMode == "hermes":
-                pool=director_candidates(cues,duration,settings.targetDuration,settings.maxClips,settings.focus) if cues else []
+                # A frozen input pool preserves IDs and evidence across restarts.
+                frozen=manager.load_checkpoint(job_id,"director-pool")
+                prior_run=manager.load_checkpoint(job_id,"hermes-run")
+                pool=frozen["pool"] if frozen else []
+                if not frozen and not prior_run and cues:
+                    pool=director_candidates(cues,duration,settings.targetDuration,settings.maxClips,settings.focus)
+                    if settings.motionEnabled:
+                        for item in pool:
+                            item["motion_options"]=motion_options(cues,item["start"],item["end"])
+                    manager.checkpoint(job_id,"director-pool",{"schema":2,"pool":pool})
+                if prior_run and not frozen:
+                    warnings.append("Run Hermes lama tidak memiliki snapshot kandidat yang kompatibel; tidak mengirim ulang.")
                 if pool:
                     update_job(job_id,progress=36,message="Hermes Director · memeriksa profil lokal")
                     try:
@@ -904,7 +957,10 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
                             load=lambda name:manager.load_checkpoint(job_id,name),
                             save=lambda name,value:manager.checkpoint(job_id,name,value),
                             progress=lambda message:update_job(job_id,progress=37,message=message),
-                            transport=hermes_transport)
+                            transport=hermes_transport, reserve=lambda:ledger.reserve(job_id,"hermes"), settle=ledger.settle)
+                    except AdmissionLimit as exc:
+                        director_info=hermes.audit("local_fallback",len(pool),error_code="daily_limit")
+                        warnings.append(str(exc)+" Menggunakan editorial lokal.")
                     except hermes.DirectorError as exc:
                         director_info=hermes.audit("local_fallback",len(pool),error_code=exc.code)
                         warnings.append(str(exc)+" Menggunakan editorial lokal; tidak ada retry AI otomatis.")
@@ -927,7 +983,10 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
                         candidates=[{**mapping[c['id']],**c} for c in ranked]+[c for c in candidates if c['id'] not in {r['id'] for r in ranked}]
                     except RuntimeError as exc: warnings.append(str(exc))
                 else:warnings.append('Ollama tidak dikonfigurasi; menggunakan editorial berbasis teks.')
-            candidates=candidates[:settings.maxClips]
+            original_count=len(candidates)
+            candidates=distinct_candidates(candidates,settings.maxClips)
+            if len(candidates)<original_count:
+                warnings.append("Kandidat berulang/bertumpang tindih disaring; jumlah klip adalah maksimum.")
             manager.checkpoint(job_id,"candidates",{"candidates":candidates,"warnings":warnings,"director":director_info})
         has_vision=importlib.util.find_spec('cv2') is not None
         if settings.faceTracking and not has_vision: warnings.append('OpenCV belum terpasang; framing tengah otomatis.')
@@ -954,18 +1013,30 @@ def create_app(data_dir: Path | None = None, *, stt_transport=None, hermes_trans
                         try:track=crop_keyframes(path,c['start'],c['end'],settings.aspect,updater)
                         except Exception:warnings.append(f'Klip {i+1}: tracking wajah gagal, crop tengah.')
                 keyframes=track['keyframes'] if track['detections'] else []
-                scene=plan_motion(cues,c['start'],c['end']) if settings.motionEnabled else []
+                options=c.get("motion_options",None)
+                if options is None:options=motion_options(cues,c["start"],c["end"])
+                scene=choose_motion(options,c.get("motion_ids")) if settings.motionEnabled else []
                 for card in scene:card['layout']=settings.graphicsMode if card['kind']!='quote' or settings.graphicsMode=='cinematic' else 'overlay'
-                clip=dict(c,overlayTitle=c["title"][:120] if settings.titleOverlay else "",cropKeyframes=keyframes,cropX=.5,cropY=.5,tracking={k:v for k,v in track.items() if k!='keyframes'},motionCards=scene,aspect=settings.aspect)
-                clip.pop('text',None)
+                zoom=safe_zoom(track) if settings.smartZoom and settings.faceTracking else 1.
+                # Normalize old crop centers into the new, smaller window.
+                if zoom>1 and keyframes:
+                    vw,vh=metadata["width"],metadata["height"];r={"9:16":9/16,"1:1":1,"16:9":16/9}[settings.aspect]
+                    old_w=min(vw,vh*r);old_h=min(vh,vw/r)
+                    def shift(v,dim,old):
+                        new=old/zoom
+                        return max(0,min(1,(v*(dim-old)+(old-new)/2)/max(.001,dim-new)))
+                    keyframes=[dict(p,x=round(shift(p["x"],vw,old_w),4),y=round(shift(p.get("y",.5),vh,old_h),4)) for p in keyframes]
+                quality=review(c,cues,track,scene,settings.motionEnabled,settings.faceTracking)
+                clip=dict(c,quality=quality,zoom=zoom,overlayTitle=c["title"][:120] if settings.titleOverlay else "",cropKeyframes=keyframes,cropX=.5,cropY=.5,tracking={k:v for k,v in track.items() if k!='keyframes'},motionCards=scene,aspect=settings.aspect)
+                clip.pop('text',None);clip.pop('motion_options',None)
                 manager.checkpoint(job_id,f"framing-{i+1:02d}",{"clip":clip,"warnings":warnings[warning_start:]})
             clips.append(clip)
-            render_requests.append(RenderRequest(start=c['start'],end=c['end'],title=clip["overlayTitle"],clipName=c["title"][:150],renderProfile=settings.renderProfile,aspect=settings.aspect,width=settings.width,theme=settings.theme,cropKeyframes=keyframes,captions=cues,captionsEnabled=settings.captionsEnabled,wordHighlight=settings.wordHighlight,captionGroup=settings.captionGroup,captionPosition=settings.captionPosition,motionEnabled=settings.motionEnabled,motionCards=scene,brand=settings.brand,normalizeAudio=settings.normalizeAudio))
+            render_requests.append(RenderRequest(start=c['start'],end=c['end'],title=clip["overlayTitle"],clipName=c["title"][:150],groundedDelivery=True,renderProfile=settings.renderProfile,aspect=settings.aspect,width=settings.width,theme=settings.theme,cropKeyframes=keyframes,zoom=clip.get("zoom",1.0),captions=cues,captionsEnabled=settings.captionsEnabled,wordHighlight=settings.wordHighlight,captionGroup=settings.captionGroup,captionPosition=settings.captionPosition,motionEnabled=settings.motionEnabled,motionCards=scene,brand=settings.brand,normalizeAudio=settings.normalizeAudio))
         update_job(job_id,progress=67,message='Rencana edit selesai · menyiapkan hasil')
         export=None
         if settings.render:
             export=batch_task(job_id,path,metadata,render_requests,base=68,span=30,delivery=settings.deliveryPackage)
-        return {'clips':clips,'captions':cues,'transcript_method':transcript_method,'stt':stt_info,'director':director_info,'clipping_method':clips[0]['method'] if clips else 'none','warnings':list(dict.fromkeys(warnings)),'export':export}
+        return {'clips':clips,'captions':cues,'transcript_method':transcript_method,'stt':stt_info,'director':director_info,'quality':{'review_count':sum(bool(c.get('quality',{}).get('flags')) for c in clips),'clip_count':len(clips)},'clipping_method':clips[0]['method'] if clips else 'none','warnings':list(dict.fromkeys(warnings)),'export':export}
 
     def dispatch(job_id, request):
         kind=request["kind"]; values=request["settings"]

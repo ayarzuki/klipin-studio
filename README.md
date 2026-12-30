@@ -1,4 +1,4 @@
-# Klipin Studio 0.7.2
+# Klipin Studio 0.7.4
 
 Studio clipping **pribadi dan lokal, tanpa autentikasi, login, kredit, subscription atau billing**, untuk podcast, wawancara, edukasi, dan konten kreator. Produk independen dari Lolosin dan api-indo; nama **Klipin** masih nama kerja.
 
@@ -10,7 +10,7 @@ Repository resmi private: [ayarzuki/klipin-studio](https://github.com/ayarzuki/k
 
 ## Coba tanpa instalasi (mode browser)
 
-Buka `Klipin-Studio-Preview-v0.7.2.html` dari paket rilis di Chrome/Edge desktop. Editor dan demo sudah disatukan dalam satu file HTML; impor lokal, crop, SRT, motion, export browser tersedia. Fitur mesin lokal hanya aktif ketika server dijalankan dari alamat localhost.
+Buka `Klipin-Studio-Preview-v0.7.4.html` dari paket rilis di Chrome/Edge desktop. Editor dan demo sudah disatukan dalam satu file HTML; impor lokal, crop, SRT, motion, export browser tersedia. Fitur mesin lokal hanya aktif ketika server dijalankan dari alamat localhost.
 
 ## Jalankan di Windows 11 / Lenovo
 
@@ -34,6 +34,12 @@ Jika memiliki folder model CTranslate2 yang sah dan berisi `model.bin`, gunakan 
 
 ## External STT (v0.7.1)
 Deepgram Nova-3 dan ElevenLabs Scribe v3 tersedia di dialog Subtitle dan Auto clipping. Instal requirements.txt; set DEEPGRAM_API_KEY, ELEVENLABS_API_KEY, KLIPIN_STT_PRIMARY=deepgram di environment server lalu restart. Pilih provider, bahasa, opsional fallback cloud; audio saja dikirim jika dipilih, bukan video. API request lama tetap local. Fallback cloud dapat menambah biaya, berbeda dari signal fallback. API key configured bukan health check live. Word timing dan anonymous audio speaker labels disimpan di checkpoint. Lihat [AI-PROVIDERS.md](docs/AI-PROVIDERS.md) untuk setup Windows/Linux, privacy, error/fallback dan live QA. Tidak ada panggilan nyata dalam QA mock.
+
+## Advanced clipping & AI Control Center (v0.7.3–v0.7.4)
+
+- Auto clipping yang lebih selektif: kandidat beragam dan tidak tumpang tindih, motion berdasarkan kutipan yang terdapat dalam klip, diarization + visual speaker fusion konservatif, smart zoom, dan penanda review. Lihat [advanced clipping](docs/ADVANCED-CLIPPING.md).
+- Klik **AI Control** di sidebar lokal: atur default STT/ranking, opt-in fallback, profil dan resolusi render, review sebelum render, batas harian external request, harga estimasi opsional, riwayat penggunaan, status konfigurasi vs observasi. Default 120 menit audio / 20 run Hermes per hari UTC; nol memblokir cloud admission. Bukan billing/balance API. Lihat [panduan AI Control](docs/AI-CONTROL-CENTER.md).
+- Semua cloud calls tetap explicit. Tidak ada key di UI. VPS v0.7.5 menunggu kesiapan pemilik; tetap bind localhost, akses secara privat.
 
 ## Hermes AI Director (v0.7.2)
 Pilih **Hermes Director · DeepSeek V4.1 Flash** di Auto clipping setelah menyiapkan profil Hermes khusus. OpenCode Go utama dan Vercel Token Pass-scoped (AI Gateway) cadangan diatur oleh Hermes, bukan di browser. Klipin hanya mengirim hingga 24 excerpt kandidat dan menerima ID, skor editorial, reason enum; timestamp, judul, framing dan render tetap lokal. Jika AI gagal/invalid, editorial lokal melanjutkan. Default tetap Smart lokal, cloud opt-in. Lihat [docs/HERMES-DIRECTOR.md](docs/HERMES-DIRECTOR.md) dan template config/hermes; tidak ada key asli, Hermes live atau biaya provider diuji dalam patch ini.
@@ -109,4 +115,4 @@ python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -p '*_test.py' -v
 ```
 
-Lihat [docs/QA-REPORT.md](docs/QA-REPORT.md) untuk hasil v0.7.2 dan [arsip v0.6](docs/QA-REPORT-v0.6.md). Raw podcast anotasi, Windows fisik, GPU, Ollama hidup dan parity piksel lengkap belum tervalidasi. Ini checkpoint lokal pribadi, bukan deployment publik. Tidak ada target v0.8 hingga v1.0.
+Lihat [docs/QA-REPORT.md](docs/QA-REPORT.md) untuk hasil v0.7.3–v0.7.4 dan [arsip v0.6](docs/QA-REPORT-v0.6.md). Raw podcast anotasi, Windows fisik, GPU, Ollama hidup dan parity piksel lengkap belum tervalidasi. Ini checkpoint lokal pribadi, bukan deployment publik. Tidak ada target v0.8 hingga v1.0.

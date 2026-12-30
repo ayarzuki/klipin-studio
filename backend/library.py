@@ -34,19 +34,25 @@ def make_srt(clip):
 
 
 def clip_delivery(clip, metadata, name, index):
-    excerpt = []
-    for cue in sorted(clip.captions, key=lambda c:c.start):
-        if cue.start < clip.end and cue.end > clip.start:
-            text = cue.text.strip()
-            if cue.words and (cue.start < clip.start or cue.end > clip.end):
-                text = " ".join(w.word.strip() for w in cue.words if w.end > clip.start and w.start < clip.end)
-            if text:
-                excerpt.append(text)
-    caption = " ".join(excerpt)[:500]
+    from .advanced import grounded_cues
+    captions = [c.model_dump() for c in clip.captions]
+    excerpt = grounded_cues(captions,clip.start,clip.end)
+    caption = " ".join(c["text"].strip() for c in excerpt)[:500]
+    grounded = caption
+    if not clip.groundedDelivery:
+        # Preserve manual export behavior while separating fully contained text.
+        legacy=[]
+        for cue in sorted(clip.captions,key=lambda c:c.start):
+            if cue.start<clip.end and cue.end>clip.start:
+                text=cue.text.strip()
+                if cue.words and (cue.start<clip.start or cue.end>clip.end):
+                    text=" ".join(w.word.strip() for w in cue.words if w.end>clip.start and w.start<clip.end)
+                if text:legacy.append(text)
+        caption=" ".join(legacy)[:500]
     title = clip.clipName.strip() or clip.title.strip() or f"Klip {index:02d} · {Path(metadata['name']).stem}"
     return {"index":index,"filename":name+".mp4","title":title,"caption":caption,
-            "caption_source":"transcript_excerpt" if caption else "none","start":clip.start,"end":clip.end,
-            "aspect":clip.aspect,"profile":clip.renderProfile}
+            "caption_source":("transcript_excerpt" if caption==grounded else "overlapping_cue_excerpt") if caption else "none","grounded_description":grounded,"start":clip.start,"end":clip.end,
+            "aspect":clip.aspect,"profile":clip.renderProfile,"zoom":clip.zoom}
 
 
 def folder_size(path):
@@ -184,7 +190,7 @@ class PersonalLibrary:
         return sorted(rows,key=lambda x:x["updated_at"],reverse=True)
 
     def storage(self):
-        usage={k:folder_size(self.runtime/k) for k in ("media","exports","jobs","projects","models")}
+        usage={k:folder_size(self.runtime/k) for k in ("media","exports","jobs","projects","models","ai-control")}
         disk=shutil.disk_usage(self.runtime)
         return {"runtime":str(self.runtime),"managed_bytes":sum(usage.values()),"breakdown":usage,"free_bytes":disk.free}
 

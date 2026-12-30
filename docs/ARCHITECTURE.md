@@ -124,3 +124,7 @@ RankingMode, framingMode dan graphicsMode di AutoRequest; MotionCard.layout opti
 - AutoRequest menerima rankingMode=hermes (legacy smart). `hermes-run` checkpoint intent/run_id, `candidates` checkpoint canonical original candidate info + director audit. Resume candidates tidak memanggil LLM lagi; missing run ID setelah submit intent tidak re-submit. Result director null pada jalur non-Hermes. Jobs tetap satu worker.
 - `config/hermes/` template profile baru dengan OpenCode Go dan Vercel Token Pass, tanpa alat, max_turns/retry budget; `scripts/qa_hermes.py` read-only preflight dan synthetic opt-in live QA. Health configured bukan connected.
 - Isolasi OS user dan tidak ada MCP/plugins/skill/akses file tetap tanggung jawab setup. Preflight advertised toolsets bukan sandbox. Tidak menambah app auth atau public listener. Lihat HERMES-DIRECTOR.md.
+
+
+## Contract v0.7.3–0.7.4
+AutoRequest.smartZoom boolean (default true); RenderRequest.zoom 1–1.25, cover only. Auto clip results carry zoom, quality flags, grounded excerpt, tracking fusion diagnostics. Director candidates and motion options checkpoint before external run. UsageLedger in runtime/ai-control, locked/atomic single process; GET /api/control, PUT /api/control/settings, POST /api/control/hermes-check. See AI-CONTROL-CENTER.md. No key/client-provided remote destination.

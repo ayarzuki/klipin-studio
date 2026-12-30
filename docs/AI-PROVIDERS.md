@@ -84,3 +84,7 @@ python -m scripts.qa_auto path/to/owned-video.mp4 --provider deepgram --language
 python -m scripts.qa_auto path/to/owned-video.mp4 --provider elevenlabs --language id --ranking editorial --framing light --target 15 --count 1 --delivery
 ```
 Tambahkan --provider-fallback hanya jika setuju panggilan kedua. Instal requirements-dev dan vision light sesuai kebutuhan. QA run ini belum dilakukan dengan key asli; belum ada benchmark WER/diarization.
+
+
+## v0.7.4
+Control Center stores default selection and daily combined audio-admission cap. Each attempted provider including fallback counts independently; committed ASR checkpoints do not incur another admission. No keys stored. Rate estimates optional, not provider bill. See AI-CONTROL-CENTER.md.

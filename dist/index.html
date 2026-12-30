@@ -120,6 +120,9 @@
         <button type="button" class="nav-item" id="navLibrary" title="Pustaka lokal">
           <svg><use href="#i-folder" /></svg><span>Pustaka</span>
         </button>
+        <button type="button" class="nav-item" id="navControl" title="AI Control Center">
+          <svg><use href="#i-motion" /></svg><span>AI Control</span>
+        </button>
         <button type="button" class="nav-item" id="navGuide">
           <svg><use href="#i-book" /></svg><span>Panduan</span>
         </button>
@@ -130,7 +133,7 @@
         </div>
         <p>Videomu tetap milikmu.</p>
         <span>Pengeditan browser dilakukan di perangkat ini.</span>
-        <div class="version-label">KLIPIN STUDIO <span>v0.7.2</span></div>
+        <div class="version-label">KLIPIN STUDIO <span>v0.7.4</span></div>
       </div>
     </aside>
 
@@ -448,6 +451,8 @@
                 />
                 <div class="range-heading"><label for="cropY">Posisi vertikal</label><span id="cropYValue">50%</span></div>
                 <input type="range" id="cropY" min="0" max="100" value="50" aria-label="Posisi crop vertikal" />
+                <div class="range-heading"><label for="zoom">Zoom cover</label><span id="zoomValue">100%</span></div>
+                <input type="range" id="zoom" min="100" max="125" value="100" aria-label="Zoom cover" />
                 <span class="setting-help"
                   >Geser untuk crop manual. Untuk koreksi tracking tanpa menghapus jalur, edit keyframe.</span
                 ><button
@@ -909,6 +914,7 @@
         <p id="directorStatus" class="stt-status" role="status"></p>
       </div>
       <div class="auto-options">
+        <label><input type="checkbox" id="autoZoom" checked /><span>Smart zoom konservatif<small>Hanya wajah tunggal stabil; maksimum otomatis 112%</small></span></label>
         <label
           ><input type="checkbox" id="autoTrack" checked /><span
             >Framing otomatis
@@ -971,6 +977,42 @@
       <button type="button" class="button danger" id="stopLocalJob" hidden>Hentikan proses</button>
     </dialog>
 
+    <dialog id="controlDialog" class="dialog workflow-dialog control-dialog">
+      <div class="dialog-heading"><div><h2>AI Control Center</h2><p class="dialog-intro">Rute AI, penggunaan harian, dan preset personal.</p></div><button class="icon-button" data-close="controlDialog" aria-label="Tutup AI Control"><svg><use href="#i-close" /></svg></button></div>
+      <p id="controlMessage" class="stt-status" role="status">Memuat pengaturan…</p>
+      <section id="controlBody" hidden>
+        <div id="controlMetrics" class="control-metrics"></div>
+        <div class="control-heading"><h3>Status provider</h3><button id="controlCheck" class="button secondary compact">Periksa profil Hermes</button></div>
+        <div id="controlProviders" class="control-providers"></div>
+        <p class="stt-status">Status konfigurasi bukan konektivitas. Riwayat aktual hanya dari permintaan Klipin; probe Hermes lokal tidak menguji gateway.</p>
+        <h3>Default workflow</h3>
+        <div class="control-fields">
+          <label>Speech-to-text<select id="ctlStt"><option value="local">Whisper lokal</option><option value="deepgram">Deepgram Nova-3</option><option value="elevenlabs">ElevenLabs Scribe v3</option></select></label>
+          <label>Seleksi klip<select id="ctlRanking"><option value="smart">Smart lokal</option><option value="editorial">Editorial lokal</option><option value="ollama">Ollama lokal</option><option value="hermes">Hermes Director</option></select></label>
+          <label>Profil render<select id="ctlProfile"><option value="fast">Cepat</option><option value="balanced">Seimbang</option><option value="quality">Kualitas</option></select></label>
+          <label>Resolusi<select id="ctlWidth"><option value="360">360p</option><option value="720">720p</option><option value="1080">1080p</option></select></label>
+          <label class="stt-toggle"><input type="checkbox" id="ctlFallback">Cloud fallback jika tersedia</label>
+          <label class="stt-toggle"><input type="checkbox" id="ctlReview">Tinjau klip sebelum render</label>
+        </div>
+        <h3>Batas harian UTC</h3><p class="stt-status">0 menonaktifkan panggilan baru. Percobaan gagal dan cadangan tetap dihitung; bukan batas tagihan provider.</p>
+        <div class="control-fields">
+          <label>Menit audio STT gabungan<input id="ctlAudio" type="number" min="0" max="1440" step="0.5"></label>
+          <label>Run Hermes<input id="ctlRuns" type="number" min="0" max="1000" step="1"></label>
+        </div>
+        <details class="control-rates"><summary>Tarif opsional untuk estimasi USD</summary><p class="stt-status">Masukkan tarif efektif akunmu sendiri. Kosong = tidak diketahui. Bukan tagihan; biaya subscription, cache, retry internal dan biaya lain tidak tercakup.</p>
+          <div class="control-fields">
+            <label>Deepgram / jam audio<input id="ctlDgRate" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+            <label>ElevenLabs / jam audio<input id="ctlElRate" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+            <label>Go / 1 juta input token<input id="ctlGoIn" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+            <label>Go / 1 juta output token<input id="ctlGoOut" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+            <label>Vercel / 1 juta input token<input id="ctlVeIn" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+            <label>Vercel / 1 juta output token<input id="ctlVeOut" type="number" min="0" max="10000" step="any" placeholder="Tidak diketahui"></label>
+          </div>
+        </details>
+        <div class="control-heading"><button id="controlSave" class="button primary">Simpan &amp; gunakan default</button><button id="controlRefresh" class="button secondary">Segarkan riwayat</button></div>
+        <h3>Aktivitas API terbaru</h3><div id="controlEvents" class="workflow-list"></div>
+      </section>
+    </dialog>
     <dialog id="jobsDialog" class="dialog workflow-dialog">
       <div class="dialog-heading"><div><h2>Antrean pekerjaan</h2><p class="dialog-intro">Riwayat proses lokal dan checkpoint yang dapat dilanjutkan.</p></div><button class="icon-button" data-close="jobsDialog" aria-label="Tutup antrean"><svg><use href="#i-close" /></svg></button></div>
       <div class="workflow-toolbar"><span id="jobsSummary" class="muted">Memuat antrean…</span><button id="refreshJobs" class="button secondary compact">Segarkan</button></div>

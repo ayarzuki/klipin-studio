@@ -22,3 +22,7 @@ Pilih Fresh bila perlu mentranskripsikan ulang sumber yang sudah punya subtitle.
 
 ## Hermes Director
 Siapkan dedicated profile sesuai HERMES-DIRECTOR.md. Pilih Hermes di Seleksi klip untuk mengirim excerpt dan fokus ke chain LLM. UI status configured belum menunjukkan koneksi. Review skor editorial dan rute aktual (OpenCode Go / Vercel AI Gateway) atau warning fallback. Kuota provider dapat terpakai; jika run tidak pasti, periksa Hermes dan dashboard sebelum mulai job baru. No shell/tools; backend tetap menjalankan seluruh media pipeline.
+
+
+## v0.7.4
+AI Control stores default STT, ranking, render profile/resolution, and review-first plus daily limits. Settings apply to UI/new jobs, not immutable jobs; ledger independent of job deletion. Back up ai-control alongside runtime.

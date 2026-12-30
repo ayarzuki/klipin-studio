@@ -12,6 +12,7 @@ from .jobs import capture
 import urllib.request
 
 from .speaker import speech_intervals, compress_points, active_speaker_keyframes
+from .fusion import SpeakerFusion
 
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
 MODEL_SHA256 = "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
@@ -138,6 +139,7 @@ def landmark_keyframes(path,start,end,aspect,update,cues=(),cache=None):
     haar=cv2.CascadeClassifier(str(Path(cv2.data.haarcascades)/"haarcascade_frontalface_default.xml"))
     spans,speech_method=speech_intervals(path,start,end,cues)
     envelope=audio_envelope(path,start,end) if spans else []
+    fusion=SpeakerFusion(cues,start,end,.018); face_heights=[]
     fps=cap.get(cv2.CAP_PROP_FPS) or 25
     target=min(12.,1080/max(.25,end-start))
     stride=max(1,round(fps/target));count=min(1080,max(1,math.ceil((end-start)*fps/stride)))
@@ -157,7 +159,7 @@ def landmark_keyframes(path,start,end,aspect,update,cues=(),cache=None):
                 thumb=cv2.resize(gray,(32,18)).astype("float32")
                 shot=prior is not None and float(np.abs(thumb-prior).mean())>48
                 prior=thumb
-                if shot:tracks.clear();chosen=pending=fallback_subject=last_evidence=None; votes=0;shots+=1
+                if shot:tracks.clear();chosen=pending=fallback_subject=last_evidence=None; votes=0;shots+=1;fusion.reset()
                 faces=detect_faces(detector,frame)
                 if faces:landmark_frames+=1
                 elif not haar.empty():
@@ -197,24 +199,26 @@ def landmark_keyframes(path,start,end,aspect,update,cues=(),cache=None):
                 old=chosen
                 if chosen not in tracks:chosen=None
                 chosen,pending,votes,evidence=select_landmark_speaker(scores,chosen,pending,votes,speech)
+                chosen,pending,votes,evidence,fused=fusion.step(t,scores,visible,chosen,evidence,speech,pending,votes)
                 subject=None
-                if evidence and chosen in visible and tracks[chosen]["neural"]:
-                    subject=chosen;active+=1
+                if (evidence or fused) and chosen in visible and tracks[chosen]["neural"]:
+                    subject=chosen;active+=int(evidence)
                     if last_evidence is not None and last_evidence!=chosen:
                         switches+=1;switch_times.append(round(t,3))
                     last_evidence=chosen
-                    if segments and segments[-1]["speaker"]==chosen and t-segments[-1]["end"]<=.25:
+                    if segments and segments[-1]["speaker"]==chosen and segments[-1].get("evidence")==("fusion" if fused else "visual") and t-segments[-1]["end"]<=.25:
                         segments[-1]["end"]=round(min(end,t+stride/fps),3);segments[-1]["samples"]+=1
-                    else:segments.append(dict(speaker=chosen,start=round(t,3),end=round(min(end,t+stride/fps),3),samples=1))
+                    else:segments.append(dict(speaker=chosen,start=round(t,3),end=round(min(end,t+stride/fps),3),samples=1,evidence="fusion" if fused else "visual"))
                 else:
                     fallback+=1
                     if chosen in tracks and t-tracks[chosen]["time"]<.8:subject=chosen
                     elif visible:subject=max(visible,key=lambda k:tracks[k]["area"]*(1.8 if k==fallback_subject else 1))
                 if subject is not None:
                     tr=tracks[subject];cw=min(w,h*ratio);ch=min(h,w/ratio)
+                    if len(visible)==1 and evidence:face_heights.append(tr["box"][3]-tr["box"][1])
                     gx=max(0,min(1,(tr["cx"]*w-cw*.5)/max(1,w-cw))) if w>cw+1 else .5
                     gy=max(0,min(1,(tr["cy"]*h-ch*.38)/max(1,h-ch))) if h>ch+1 else .5
-                    if not points or shot or evidence and old!=chosen or lost>4:prev_x,prev_y=gx,gy
+                    if not points or shot or (evidence or fused) and old!=chosen or lost>4:prev_x,prev_y=gx,gy
                     else:
                         if abs(gx-prev_x)>.025:prev_x=.58*prev_x+.42*gx
                         if abs(gy-prev_y)>.025:prev_y=.58*prev_y+.42*gy
@@ -232,6 +236,7 @@ def landmark_keyframes(path,start,end,aspect,update,cues=(),cache=None):
         shot_changes=shots,speech_samples=speech_samples,landmark_frames=landmark_frames,haar_fallback_frames=haar_frames,
         active_speaker_samples=active,speaker_switches=switches,switch_times=switch_times[:160],speaker_segments=segments[:220],
         fallback_samples=fallback,speech_method=speech_method,vision_method="mediapipe-landmark",
+        median_face_height=float(np.median(face_heights)) if face_heights else None,**fusion.summary(),
         method="landmark-speaker" if active else ("face-continuity" if detections else "center"),
         note="Estimasi geometri mulut + speech; Haar hanya kontinuitas pada frame tanpa landmark. Bukan identifikasi pembicara.")
 

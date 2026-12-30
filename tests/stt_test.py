@@ -144,7 +144,7 @@ class ExternalSTTTests(unittest.TestCase):
     def test_health_keys_not_exposed_or_cloud_on_legacy(self):
         with self.client() as c:
             h = c.get("/api/health").json()
-            self.assertEqual(h["version"], "0.7.2")
+            self.assertEqual(h["version"], "0.7.4")
             self.assertTrue(h["stt_providers"]["deepgram"]["configured"])
             self.assertTrue(h["stt_providers"]["elevenlabs"]["configured"])
             self.assertEqual(h["stt_default_provider"], "deepgram")
@@ -169,6 +169,13 @@ class ExternalSTTTests(unittest.TestCase):
                 self.assertEqual(j["checkpoints"], ["asr"])
                 self.assertNotIn("-secret", (self.runtime/"jobs"/j["id"]/"request.json").read_text())
             self.assertEqual(self.calls, ["api.deepgram.com", "api.elevenlabs.io"])
+            usage=c.get("/api/control").json()
+            self.assertEqual(usage["today"]["requests"],2)
+            self.assertEqual(usage["observed"]["deepgram"]["status"],"ok")
+            self.assertEqual(c.put("/api/control/settings",json={"audio_daily_minutes":0}).status_code,200)
+            denied=self.wait(c,self.start(c,mid,{"provider":"deepgram","language":"id"}))
+            self.assertEqual(denied["status"],"error")
+            self.assertEqual(len(self.calls),2)
 
     def test_auto_provider_fallback_render_and_checkpoint_reuse(self):
         self.dg_status = 429
@@ -205,6 +212,7 @@ class ExternalSTTTests(unittest.TestCase):
                 j = self.wait(c, jid)
                 self.assertEqual(j["status"], "done", j)
                 self.assertEqual(j["result"]["transcript_method"], "elevenlabs")
+                self.assertEqual(c.get("/api/control").json()["today"]["requests"],2)
         self.assertEqual(self.calls, ["api.deepgram.com", "api.elevenlabs.io"])
 
     def test_reject_missing_credentials_and_unknown_provider(self):

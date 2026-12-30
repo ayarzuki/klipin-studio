@@ -1,25 +1,16 @@
-# QA v0.7.2 — 30 Desember 2026
+# QA v0.7.3–v0.7.4 — 30 Desember 2026
 
-Baseline remote main v0.7.1 c4a3f6c516d9c8516d395411c9961d5f2176bb46 tree 9ab8515e37ff160a0b216eca1c706d3c5a733bae cocok dengan checkout sebelum patch. Arsip [QA-REPORT-v0.7.1.md](QA-REPORT-v0.7.1.md) memuat STT QA.
+## Scope and reproducible commands
+- `node --check dist/app.js && node --check dist/engine.js`
+- `npm test`: 30 engine assertions passed (26 prior + 4 zoom geometry), STT and Hermes DOM doubles.
+- `python -m unittest discover -s tests -p '*_test.py' -v`: 63 tests passed, 53 regression + 6 advanced + 3 control + 1 real zoom pixel test. Includes actual synthetic FFmpeg MP4/ZIP delivery; external HTTP mocked only.
+- Advanced: full cue/word containment, numeric negation fallback, cutaway budget, lexical dedupe, strict Hermes motion IDs, speaker fusion independent evidence, silence/overlap/reset, zoom criteria.
+- Control: persistent admissions, UTC rollover, failed/pending requests count, unknown estimates, snapshot rates, secret exclusion, zero-cap denial before STT, origin guard, corrupt journal fails closed; STT/Hermes checkpoint resume does not add event. Quality counts from finished auto job.
+- Renderer: actual FFmpeg synthetic red edge cropped away at 112% vs 100%; existing crop Y/animated pixels, captions/ASS, package ZIP and delivery tests remain. Canvas crop function assertions (not exact full visual parity).
+- Initial regression found that requiring fully contained text for manual delivery removed a legacy overlapping-cue excerpt. Preserved manual caption, explicitly marked overlapping excerpt, and added grounded description; auto export uses strict contained excerpt.
 
-## Lulus
-- 53 Python tests (41 regresi + 12 Hermes), sekitar 33 detik; Python 3.12, FastAPI, FFmpeg nyata. Semua queue, render, cancel, restart, library, STT fallback/reuse lulus.
-- Hermes contract fixture: correct loopback auth + idempotency key, max24 source-bound candidates, strict output unknown/duplicate/overlap/extra fields/noninteger/invalid reason, deny advertised enabled tools or wrong alias, primary and fallback actual runtime, reject unknown providers, token allowlist, ambiguous POST timeout not reposted, known run poll, timeouts/stop, cooperative cancellation.
-- Real synthetic MP4 → SRT cues → mock Hermes → local validated selections → FFmpeg MP4/SRT/TXT/manifest delivery ZIP, no source filename leaked to director; restart after commit candidates with bearer absent, no second inference. Invalid model plan local fallback, explicit disabled/no transcript path does not contact Hermes. This tests actual local render, not real AI model quality.
-- npm test: 26 existing engine assertions, STT UI DOM double and Hermes UI DOM double (configured not connected, opt-in explanation, selector disable); node --check app.js and engine.js. CLI qa_hermes.py syntax/help checked.
-- No network provider calls, purchases or actual keys. Fixture keys excluded from journal/result/health, templates use empty values. No new media included.
-
-## Belum diuji
-- Live Hermes service installed, real OpenCode Go and Vercel Token Pass scoped credential/failover/quotas, runtime reporting with actual version; preflight contract based on official API/docs and source.
-- Accuracy/editorial quality, STT live Indonesia and diarization-to-face, real podcast dataset, visual browser/mobile/Windows physical; browser logic QA is DOM double only. Actual pixel parity not verified.
-- Live stop may not stop provider charges; run waiting deadline is not SLA. OS isolation/no tools profile configuration still must be verified on host before enabling. No public deployment.
-- GreenCloud VPS CPU/storage/policy, resource guard, benchmark; v0.7.5.
-
-## Reproduce
-```bash
-npm test
-node --check dist/app.js
-node --check dist/engine.js
-python -m unittest discover -s tests -p '*_test.py' -v
-```
-Read-only preflight `python -m scripts.qa_hermes` requires installed isolated profile and bearer. `--live` sends synthetic text and may incur quota. Real QA walkthrough in HERMES-DIRECTOR and AI-PROVIDERS.
+## Not verified
+- Live Deepgram, ElevenLabs, Hermes, OpenCode Go, Vercel Token Pass, DeepSeek runtime/catalog or actual billing. No real cloud requests or owner keys.
+- Real podcast accuracy (active speaker mapping, word timing, clip editorial quality, motion), model downloads, native Windows, VPS 4-core/8GB/60GB sustained performance, actual video production workflow.
+- Browser UI visual test attempted using Playwright/Chromium; wrapper exists but Chromium binary absent. Static DOM and engine tests only; manual desktop/mobile review remains. Do not claim visual parity.
+- Test real accounts only on approved short source, with explicitly authorized spend, after isolating Hermes. v0.7.5 waits on VPS purchase.

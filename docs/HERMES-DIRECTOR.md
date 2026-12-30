@@ -63,3 +63,7 @@ Uji ElevenLabs terpisah. CLI auto gagal jika Hermes fallback lokal agar kegagala
 
 ## Batas dan QA
 Mock transport menjalankan contract, fallback audit dan actual FFmpeg ZIP, cancel/resume. Belum menjalankan Hermes asli atau LLM akun Aulya; belum memvalidasi fallback/timing rute nyata, akurasi editorial, billing, Windows fisik, deployment VPS. Jangan klaim agent berjalan live hanya karena health configured. Check provider quotas before retry. Dengan kedua provider gagal, Klipin tetap local editorial. No public deployment.
+
+
+## v0.7.3–0.7.4
+Optional motion_ids are strictly validated against each frozen candidate motion_options. Usage admission is recorded before the run POST and usage_id persisted with intent; known runs reuse existing event. Personal daily run cap only counts admissions, not internal gateway calls. Control Center read-only preflight does not verify external provider connectivity.

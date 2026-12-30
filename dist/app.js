@@ -28,12 +28,14 @@ function readPreset(){
       framingMode:["speaker","light","face"].includes(p.framingMode)?p.framingMode:"speaker"};
   }catch{return null;}
 }
+let controlDefaults = null;
 const fresh = () => ({
   start: 0,
   end: 0,
   aspect: "9:16",
   cropX: 0.5,
   cropY: 0.5,
+  zoom: 1,
   captionGroup: "punch",
   captionPosition: "safe",
   renderProfile: "balanced",
@@ -55,6 +57,7 @@ const fresh = () => ({
   width: 720,
   normalizeAudio: true,
   ...(readPreset()||{}),
+  ...(controlDefaults ? {width:controlDefaults.width,renderProfile:controlDefaults.render_profile}:{}),
 });
 let state = fresh(),
   source = null,
@@ -270,6 +273,7 @@ function saveMomentPlan() {
     tracking: structuredClone(state.trackingInfo),
     cropX: state.cropX,
     cropY: state.cropY,
+    zoom: state.zoom,
     aspect: state.aspect,
     motionCards: structuredClone(state.motionCards),
   });
@@ -281,6 +285,7 @@ function activateMoment(c) {
   state.cropKeyframes =
     c.aspect === state.aspect ? structuredClone(c.cropKeyframes || []) : [];
   state.trackingInfo = c.aspect === state.aspect ? structuredClone(c.tracking || null) : null;
+  state.zoom = c.automatic && c.aspect === state.aspect ? clamp(Number(c.zoom)||1,1,1.25) : 1;
   if (c.automatic) {
     state.cropX = c.aspect === state.aspect ? (c.cropX ?? 0.5) : 0.5;
     state.cropY = c.aspect === state.aspect ? (c.cropY ?? 0.5) : 0.5;
@@ -323,6 +328,7 @@ function showAutoResult(result) {
     : `${result.clips.length} rencana klip`;
   $("autoStatusDetail").textContent =
     `${choices[result.transcript_method] || "Transkrip"} · ${methods[result.clipping_method] || "clipping"} · ${result.clips.filter(c=>c.tracking?.vision_method==="mediapipe-landmark").length} klip neural landmark · ${av} klip dengan bukti speaker AV · ${switches} pergantian estimasi · ${detected} klip dengan wajah · ${cards} motion cards`;
+  if(result.quality) $("autoStatusDetail").textContent += ` · ${result.quality.review_count} klip ditandai untuk tinjauan`;
   const director=result.director;
   if(director?.status==="ok"){
     const route=director.provider==="opencode-go"?"OpenCode Go":director.provider==="ai-gateway"?"Vercel AI Gateway":"Provider tidak diketahui";
@@ -423,6 +429,13 @@ function momentList() {
             `${track} · ${c.motionCards?.length || 0} motion`,
           ),
         );
+      }
+      if(c.quality){
+        const labels={no_grounded_transcript:"Tanpa kutipan utuh",low_caption_coverage:"Cakupan subtitle rendah",dependent_opening:"Pembuka perlu konteks",review_ending:"Cek akhir kalimat",no_face_evidence:"Wajah belum terdeteksi",ambiguous_speaker:"Speaker ambigu",no_safe_motion:"Tidak ada motion yang aman"};
+        if(c.quality.flags?.length) copy.append(el("span","quality-flag",c.quality.flags.map(f=>labels[f]||f).join(" · ")));
+        if(c.quality.description) copy.append(el("p","clip-excerpt",c.quality.description));
+        if(c.tracking?.fusion_samples) copy.append(el("span","editorial-signals",`Fusion diarization: ${c.tracking.fusion_samples} sampel (estimasi)`));
+        if(c.zoom>1) copy.append(el("span","editorial-signals",`Smart zoom ${Math.round(c.zoom*100)}%`));
       }
       button.onclick = () => activateMoment(c);
       row.append(checkbox, button);
@@ -533,6 +546,7 @@ function sync() {
   $("cropY").value=Math.round(state.cropY*100);
   $("cropY").disabled=state.fit==="contain";
   $("cropYValue").textContent=$("cropY").value+"%";
+  $("zoom").value=Math.round(state.zoom*100); $("zoom").disabled=state.fit==="contain"; $("zoomValue").textContent=$("zoom").value+"%";
   $("editKeyframes").disabled=!valid()||state.fit==="contain";
   $("captionGroup").value=state.captionGroup;
   $("captionPosition").value=state.captionPosition;
@@ -710,6 +724,7 @@ all("[data-aspect]").forEach(
   (b) =>
     (b.onclick = () => {
       state.aspect = b.dataset.aspect;
+      state.zoom = 1;
       state.cropKeyframes = [];
       state.trackingInfo = null;
       momentList();
@@ -725,6 +740,7 @@ all("[data-theme]").forEach(
 );
 $("fitMode").onchange = () => {
   state.fit = $("fitMode").value;
+  state.zoom = 1;
   state.cropKeyframes = [];
   state.trackingInfo = null;
   sync();
@@ -742,6 +758,7 @@ $("cropY").oninput=()=>{
   state.cropY=Number($("cropY").value)/100;state.cropKeyframes=[];state.trackingInfo=null;
   $("cropYValue").textContent=$("cropY").value+"%";$("trackingStatus").textContent="Crop manual";tracks();renderer.render();
 };
+$("zoom").oninput=()=>{state.zoom=Number($("zoom").value)/100;state.cropKeyframes=[];state.trackingInfo=null; $("zoomValue").textContent=$("zoom").value+"%"; $("trackingStatus").textContent="Zoom manual";tracks();renderer.render();};
 $("captionGroup").onchange=()=>{state.captionGroup=$("captionGroup").value;renderer.render();};
 $("captionPosition").onchange=()=>{state.captionPosition=$("captionPosition").value;renderer.render();};
 $("showSafeGuide").onchange=()=>sync();
@@ -753,7 +770,7 @@ $("savePreset").onclick=()=>{
 };
 $("applyPreset").onclick=()=>{
   const preset=readPreset();if(!preset)return;
-  if(preset.aspect!==state.aspect){state.cropKeyframes=[];state.trackingInfo=null;}
+  if(preset.aspect!==state.aspect){state.cropKeyframes=[];state.trackingInfo=null;state.zoom=1;}
   Object.assign(state,preset);sync();toast("Preset pribadi diterapkan.","success");
 };
 function openKeyframes(time=video.currentTime){
@@ -1200,6 +1217,7 @@ $("startAuto").onclick = () => {
     aspect: state.aspect,
     theme: state.theme,
     faceTracking: $("autoTrack").checked,
+    smartZoom: $("autoZoom").checked,
     motionEnabled: $("autoGraphics").checked,
     captionsEnabled: state.captionsEnabled,
     wordHighlight: state.wordHighlight,
@@ -1243,6 +1261,7 @@ $("autoFrame").onclick = () =>
       json({ start: state.start, end: state.end, aspect: state.aspect, mode: state.framingMode }),
     );
     const result = await poll(j.job_id);
+    state.zoom = 1;
     state.cropKeyframes = result.detections ? result.keyframes : [];
     state.trackingInfo = result;
     sync();
@@ -1497,6 +1516,7 @@ $("batchExport").onclick = () =>
           end: c.end,
           title: c.automatic ? c.overlayTitle || "" : c.title.slice(0, 100),
           clipName: c.title.slice(0,150),
+          groundedDelivery: !!c.automatic,
           cropKeyframes:
             activeMoment === c.id
               ? state.cropKeyframes
@@ -1506,6 +1526,7 @@ $("batchExport").onclick = () =>
           cropX:
             c.aspect === state.aspect ? (c.cropX ?? state.cropX) : state.cropX,
           cropY: c.aspect === state.aspect ? (c.cropY ?? state.cropY) : state.cropY,
+          zoom: c.aspect === state.aspect ? (c.zoom ?? 1) : 1,
           motionCards: c.automatic ? c.motionCards || [] : state.motionCards,
         }),
       );
@@ -1611,6 +1632,7 @@ function applyProject(p, sourceLoaded = false) {
   state.fit = state.fit === "contain" ? "contain" : "cover";
   state.cropX = clamp(Number(state.cropX) || 0, 0, 1);
   state.cropY=clamp(Number.isFinite(Number(state.cropY))?Number(state.cropY):.5,0,1);
+  state.zoom=clamp(Number(state.zoom)||1,1,1.25);
   state.captionPosition=p.schema<7?"standard":state.captionPosition==="safe"?"safe":"standard";
   state.renderProfile=["fast","balanced","quality"].includes(state.renderProfile)?state.renderProfile:"balanced";
   state.captionGroup=p.schema<6?"standard":state.captionGroup==="standard"?"standard":"punch";
@@ -1735,6 +1757,7 @@ async function checkHealth() {
     el("span", "status-light"),
     document.createTextNode(health.ffmpeg ? "Mesin lokal" : "Mode browser"),
   );
+  if(health.version==="0.7.4"){try{const control=await api("/api/control");applyControlDefaults(control.settings);}catch{/* Existing workflow remains available. */}}
   refreshJobBadge();
   $("modeNote").textContent = health.ffmpeg
     ? `Mesin lokal aktif. MP4 siap · STT ${["local","deepgram","elevenlabs"].filter(sttConfigured).map(p=>sttLabels[p]).join(", ") || "opsional"} · Framing ${health.vision_available ? "terpasang" : "opsional"} · Embedding multilingual ${health.embedding_supported ? "paket siap" : "opsional"}.`
@@ -1742,7 +1765,7 @@ async function checkHealth() {
   updateActions();
 }
 // Local workflow. The portable editor still works without a local worker.
-const localReady=()=>["0.7.0","0.7.1","0.7.2"].includes(health.version)&&health.mode==="local";
+const localReady=()=>["0.7.0","0.7.1","0.7.2","0.7.3","0.7.4"].includes(health.version)&&health.mode==="local";
 const jobLabels={auto:"Auto clipping",transcribe:"Transkripsi",rank:"Seleksi klip",track:"Framing",render:"Render MP4",batch:"Batch ekspor"};
 const jobStatuses={queued:"Antrean",running:"Berjalan",cancelling:"Membatalkan",cancelled:"Dibatalkan",interrupted:"Terhenti",done:"Selesai",error:"Gagal"};
 const runningJob=j=>["queued","running","cancelling"].includes(j.status);
@@ -1867,6 +1890,69 @@ $("saveExportDirectory").onclick=async()=>{try{
   await api("/api/preferences",{...json({export_directory:$("exportDirectory").value.trim()}),method:"PUT"});
   toast("Folder ekspor tersimpan.","success");await refreshLibrary();
 }catch(e){toast(e.message,"error");}};
+// Server-owned defaults and accounting; no API keys in the browser.
+const ctlFields={stt_provider:"ctlStt",ranking_mode:"ctlRanking",render_profile:"ctlProfile",width:"ctlWidth",stt_fallback:"ctlFallback",review_first:"ctlReview",audio_daily_minutes:"ctlAudio",hermes_daily_runs:"ctlRuns",deepgram_usd_hour:"ctlDgRate",elevenlabs_usd_hour:"ctlElRate",go_input_usd_million:"ctlGoIn",go_output_usd_million:"ctlGoOut",vercel_input_usd_million:"ctlVeIn",vercel_output_usd_million:"ctlVeOut"};
+const ctlNames={deepgram:"Deepgram",elevenlabs:"ElevenLabs",hermes:"Hermes Director","opencode-go":"OpenCode Go","ai-gateway":"Vercel Token Pass",local:"Whisper lokal"};
+const ctlStatus={ok:"Respons diterima",failed:"Gagal",unknown:"Tidak pasti",pending:"Tertunda / belum pasti"};
+function applyControlDefaults(settings){
+  if(!settings)return;
+  controlDefaults=settings;
+  sttInitialized=true;
+  for(const k of ["ai","auto"]){$(k+"Provider").value=settings.stt_provider;$(k+"ProviderFallback").checked=settings.stt_fallback;}
+  $("autoRankMode").value=settings.ranking_mode;
+  $("autoRender").checked=!settings.review_first;
+  state.renderProfile=settings.render_profile;state.width=settings.width;
+  sync();syncSttControls();syncDirectorControls();
+}
+function controlMetric(label,value,detail){
+  const node=el("div","control-metric");node.append(el("span","",label),el("strong","",value),el("small","",detail));return node;
+}
+async function refreshControl(){
+  $("controlMessage").textContent="Memuat AI Control Center…";
+  $("controlBody").hidden=true;
+  if(health.version!=="0.7.4"){$("controlMessage").textContent="AI Control Center membutuhkan server lokal v0.7.4. Mode browser tetap tersedia.";return;}
+  try{
+    const d=await api("/api/control"), t=d.today, q=d.quality, settings=d.settings;
+    for(const [key,id] of Object.entries(ctlFields)){const field=$(id);if(field.type==="checkbox")field.checked=settings[key];else field.value=settings[key]??"";}
+    $("controlMetrics").replaceChildren(
+      controlMetric("Audio eksternal", (t.audio_seconds/60).toFixed(1)+" menit", "Batas "+settings.audio_daily_minutes+" menit · termasuk percobaan"),
+      controlMetric("Run Hermes", t.hermes_runs+" / "+settings.hermes_daily_runs, t.reported_tokens.toLocaleString("id-ID")+" token dilaporkan · "+t.unknown_token_runs+" run tanpa total"),
+      controlMetric("Estimasi parsial",t.estimated_usd==null?"—":"$"+t.estimated_usd.toFixed(4),t.estimate_unknown_count+" percobaan tanpa estimasi · bukan tagihan"),
+      controlMetric("Perlu review",q.review_clips+" / "+q.total_clips,"Klip bertanda · "+q.failed_jobs+" job gagal (maks. 100 job terbaru)")
+    );
+    const configured=d.hermes.configured;
+    const rows=[["local",d.providers.local.configured,"Whisper CPU"],["deepgram",d.providers.deepgram.configured,"Nova-3"],["elevenlabs",d.providers.elevenlabs.configured,"Scribe v3"],["hermes",configured,"Dedicated local profile"],["opencode-go",configured,"Rute primary template · DeepSeek V4.1 Flash"],["ai-gateway",configured,"Rute fallback template · tidak memverifikasi token"]];
+    $("controlProviders").replaceChildren(...rows.map(([p,ready,model])=>{
+      const row=el("div","control-provider"), copy=el("div");copy.append(el("strong","",ctlNames[p]),el("small","",model));const observed=d.observed[p];
+      const status=el("div","control-provider-status");status.append(el("span",ready?"director-badge":"",ready?(p==="opencode-go"||p==="ai-gateway"?"Rute profil":"Terkonfigurasi"):"Belum dikonfigurasi"),el("small","",observed?ctlStatus[observed.status]+" · "+stamp(observed.at):"Belum ada observasi"));
+      row.append(copy,status);return row;
+    }));
+    $("controlCheck").disabled=!configured;
+    $("controlEvents").replaceChildren(...(d.recent.length?d.recent.map(e=>{
+      const row=el("div","control-provider"), copy=el("div");copy.append(el("strong","",ctlNames[e.provider]+(e.route?" → "+ctlNames[e.route]:"")),el("small","",stamp(e.created_at)+" · "+(e.audio_seconds? (e.audio_seconds/60).toFixed(2)+" menit audio":(e.usage.total_tokens??"—")+" token")+" · job "+e.job_id.slice(0,8)));
+      row.append(copy,el("span","",ctlStatus[e.status]||e.status));return row;
+    }):[el("p","dialog-intro","Belum ada panggilan API tercatat sejak v0.7.4.")]));
+    $("controlMessage").textContent="Periode "+d.day+" (UTC). Data persisten pada server; tidak memeriksa saldo provider.";
+    $("controlBody").hidden=false;
+  }catch(e){$("controlMessage").textContent=e.message;}
+}
+$("navControl").onclick=()=>{dialog("controlDialog");refreshControl();};
+$("controlRefresh").onclick=refreshControl;
+$("controlCheck").onclick=async()=>{const b=$("controlCheck");b.disabled=true;try{
+  await api("/api/control/hermes-check",json({}));$("controlMessage").textContent="Profil Hermes lokal lolos preflight. Koneksi OpenCode/Vercel dan kuota belum diuji.";
+}catch(e){$("controlMessage").textContent=e.message;}finally{b.disabled=false;}};
+$("controlSave").onclick=async()=>{
+  const payload={};
+  for(const [key,id] of Object.entries(ctlFields)){
+    const field=$(id);
+    if(!field.checkValidity()){field.reportValidity();return;}
+    payload[key]=field.type==="checkbox"?field.checked:field.type==="number"||key==="width"?(field.value===""?(key.includes("_usd_")?null:undefined):Number(field.value)):field.value;
+    if(payload[key]===undefined){$("controlMessage").textContent="Isi batas penggunaan harian.";return;}
+  }
+  $("controlSave").disabled=true;
+  try{const saved=await api("/api/control/settings",{...json(payload),method:"PUT"});applyControlDefaults(saved);await refreshControl();toast("Default AI dan batas harian tersimpan.","success");}
+  catch(e){$("controlMessage").textContent=e.message;}finally{$("controlSave").disabled=false;}
+};
 countProjects();
 sync();
 momentList();
